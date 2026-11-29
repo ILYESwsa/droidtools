@@ -53,6 +53,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.droidbubble.app.droidbar.BarAppInfo
+import com.droidbubble.app.theme.CleanSwitch
 import com.droidbubble.app.droidbar.MostUsedAppsHelper
 import com.droidbubble.app.ui.main.CookieIconBox
 import com.droidbubble.app.ui.main.GroupPosition
@@ -191,6 +192,9 @@ fun DisplaySettingsPage(
 
     val routines by manager.brightnessRoutines.collectAsState()
     val nightLightConfig by manager.nightLightConfig.collectAsState()
+    val duoStatusEnabled by manager.duoStatusEnabled.collectAsState()
+    val duoStatusConfig by manager.duoStatusConfig.collectAsState()
+    val screenTintConfig by manager.screenTintConfig.collectAsState()
 
     var canWriteSettings by remember { mutableStateOf(manager.canWriteSystemSettings()) }
     var hasPrivileged by remember { mutableStateOf(manager.hasPrivilegedAccess()) }
@@ -279,6 +283,328 @@ fun DisplaySettingsPage(
                         requireShizukuBanner = false,
                         onRefresh = { refreshSystemValues() }
                     )
+                }
+            }
+
+            // SECTION 0: STATUS BAR
+            item {
+                SectionHeader(title = "Status Bar")
+            }
+
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    SettingsCardItem(
+                        position = if (statusBarHidden) GroupPosition.TOP else GroupPosition.SINGLE,
+                        isActive = statusBarHidden
+                    ) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Hide Status Bar", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.VisibilityOff,
+                                    isChecked = statusBarHidden
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = statusBarHidden,
+                                    onCheckedChange = { hidden ->
+                                        statusBarHidden = hidden
+                                        manager.setStatusBarHidden(hidden)
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    if (statusBarHidden) {
+                        SettingsCardItem(
+                            position = if (duoStatusEnabled) GroupPosition.MIDDLE else GroupPosition.BOTTOM,
+                            isActive = duoStatusEnabled
+                        ) {
+                            ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                headlineContent = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("Duo status", fontWeight = FontWeight.SemiBold)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "BETA",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                                            )
+                                        }
+                                    }
+                                },
+                                supportingContent = {
+                                    Text(
+                                        text = "Show compact battery, Wi-Fi and signal ring on the right",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                leadingContent = {
+                                    CookieIconBox(
+                                        icon = Icons.Default.DataUsage,
+                                        isChecked = duoStatusEnabled
+                                    )
+                                },
+                                trailingContent = {
+                                    CleanSwitch(
+                                        checked = duoStatusEnabled,
+                                        onCheckedChange = { enabled ->
+                                            manager.setDuoStatusEnabled(enabled)
+                                        }
+                                    )
+                                }
+                            )
+                        }
+
+                        if (duoStatusEnabled) {
+                            SettingsCardItem(position = GroupPosition.MIDDLE, isActive = duoStatusConfig.showBatteryNumber) {
+                                ListItem(
+                                    modifier = Modifier.clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        manager.updateDuoStatusConfig(duoStatusConfig.copy(showBatteryNumber = !duoStatusConfig.showBatteryNumber))
+                                    },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    headlineContent = { Text("Battery number", fontWeight = FontWeight.SemiBold) },
+                                    trailingContent = {
+                                        CleanSwitch(
+                                            checked = duoStatusConfig.showBatteryNumber,
+                                            onCheckedChange = { checked ->
+                                                manager.updateDuoStatusConfig(duoStatusConfig.copy(showBatteryNumber = checked))
+                                            }
+                                        )
+                                    }
+                                )
+                            }
+
+                            SettingsCardItem(position = GroupPosition.MIDDLE, isActive = duoStatusConfig.showNetworkIcon) {
+                                ListItem(
+                                    modifier = Modifier.clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        manager.updateDuoStatusConfig(duoStatusConfig.copy(showNetworkIcon = !duoStatusConfig.showNetworkIcon))
+                                    },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    headlineContent = { Text("Wi-Fi / cellular icon", fontWeight = FontWeight.SemiBold) },
+                                    trailingContent = {
+                                        CleanSwitch(
+                                            checked = duoStatusConfig.showNetworkIcon,
+                                            onCheckedChange = { checked ->
+                                                manager.updateDuoStatusConfig(duoStatusConfig.copy(showNetworkIcon = checked))
+                                            }
+                                        )
+                                    }
+                                )
+                            }
+
+                            SettingsCardItem(position = GroupPosition.MIDDLE, isActive = duoStatusConfig.showSignalDots) {
+                                ListItem(
+                                    modifier = Modifier.clickable {
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        manager.updateDuoStatusConfig(duoStatusConfig.copy(showSignalDots = !duoStatusConfig.showSignalDots))
+                                    },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    headlineContent = { Text("Signal dots", fontWeight = FontWeight.SemiBold) },
+                                    trailingContent = {
+                                        CleanSwitch(
+                                            checked = duoStatusConfig.showSignalDots,
+                                            onCheckedChange = { checked ->
+                                                manager.updateDuoStatusConfig(duoStatusConfig.copy(showSignalDots = checked))
+                                            }
+                                        )
+                                    }
+                                )
+                            }
+
+                            SettingsCardItem(position = GroupPosition.MIDDLE) {
+                                SliderSettingItem(
+                                    label = "Duo status size",
+                                    value = duoStatusConfig.sizeDp.toFloat(),
+                                    unit = "dp",
+                                    valueRange = 22f..56f,
+                                    onValueChange = { sz ->
+                                        manager.updateDuoStatusConfig(duoStatusConfig.copy(sizeDp = sz.roundToInt()))
+                                    }
+                                )
+                            }
+
+                            SettingsCardItem(position = GroupPosition.MIDDLE) {
+                                SliderSettingItem(
+                                    label = "Duo status X offset",
+                                    value = duoStatusConfig.xOffsetDp.toFloat(),
+                                    unit = "dp",
+                                    valueRange = 0f..64f,
+                                    onValueChange = { x ->
+                                        manager.updateDuoStatusConfig(duoStatusConfig.copy(xOffsetDp = x.roundToInt()))
+                                    }
+                                )
+                            }
+
+                            SettingsCardItem(position = GroupPosition.BOTTOM) {
+                                SliderSettingItem(
+                                    label = "Duo status Y offset",
+                                    value = duoStatusConfig.yOffsetDp.toFloat(),
+                                    unit = "dp",
+                                    valueRange = 0f..48f,
+                                    onValueChange = { y ->
+                                        manager.updateDuoStatusConfig(duoStatusConfig.copy(yOffsetDp = y.roundToInt()))
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // SECTION 0B: SCREEN TINT / READING MODE
+            item {
+                SectionHeader(title = "Screen Tint / Reading Mode")
+            }
+
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    SettingsCardItem(
+                        position = if (screenTintConfig.enabled) GroupPosition.TOP else GroupPosition.SINGLE,
+                        isActive = screenTintConfig.enabled
+                    ) {
+                        ListItem(
+                            modifier = Modifier.clickable {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                val next = !screenTintConfig.enabled
+                                if (next && !com.droidbubble.app.ui.main.PermissionHelper.isOverlayGranted(context)) {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                Uri.parse("package:${context.packageName}")
+                                            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                        )
+                                    }
+                                } else {
+                                    manager.updateScreenTintConfig { it.copy(enabled = next) }
+                                    if (next) com.droidbubble.app.service.IslandOverlayService.start(context)
+                                }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Screen Tint Filter", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = {
+                                Text(
+                                    text = "Warmth, sepia, or red night vision overlay",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.Palette,
+                                    isChecked = screenTintConfig.enabled
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = screenTintConfig.enabled,
+                                    onCheckedChange = { enabled ->
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        if (enabled && !com.droidbubble.app.ui.main.PermissionHelper.isOverlayGranted(context)) {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(
+                                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                        Uri.parse("package:${context.packageName}")
+                                                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                                                )
+                                            }
+                                        } else {
+                                            manager.updateScreenTintConfig { it.copy(enabled = enabled) }
+                                            if (enabled) com.droidbubble.app.service.IslandOverlayService.start(context)
+                                        }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    if (screenTintConfig.enabled) {
+                        SettingsCardItem(position = GroupPosition.MIDDLE) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "Tint Preset",
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                val presets = ScreenTintPreset.entries
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    presets.forEachIndexed { idx, preset ->
+                                        val isSelected = screenTintConfig.preset == preset
+                                        val segShape = getHorizontalSegmentShape(idx, presets.size, isSelected)
+                                        Surface(
+                                            shape = segShape,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(40.dp)
+                                                .clip(segShape)
+                                                .clickable {
+                                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                    manager.updateScreenTintConfig { it.copy(preset = preset) }
+                                                }
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = preset.displayName,
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        SettingsCardItem(position = GroupPosition.BOTTOM) {
+                            SliderSettingItem(
+                                label = "Tint Intensity",
+                                value = screenTintConfig.intensityPercent.toFloat(),
+                                unit = "%",
+                                valueRange = 5f..75f,
+                                onValueChange = { v ->
+                                    manager.updateScreenTintConfig {
+                                        it.copy(intensityPercent = v.roundToInt().coerceIn(5, 75))
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -380,7 +706,7 @@ fun DisplaySettingsPage(
                                                     tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
-                                            Switch(
+                                            CleanSwitch(
                                                 checked = routine.enabled,
                                                 onCheckedChange = { en ->
                                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -417,7 +743,7 @@ fun DisplaySettingsPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = nightLightConfig.isCurrentlyOn,
                                     onCheckedChange = { on ->
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -452,7 +778,7 @@ fun DisplaySettingsPage(
                                     )
                                 },
                                 trailingContent = {
-                                    Switch(
+                                    CleanSwitch(
                                         checked = nightLightConfig.scheduleEnabled,
                                         onCheckedChange = { sched ->
                                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -524,7 +850,7 @@ fun DisplaySettingsPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = nightLightConfig.turnOnForAppsEnabled,
                                     onCheckedChange = { enabled ->
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -586,35 +912,12 @@ fun DisplaySettingsPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = aodEnabled,
                                     onCheckedChange = { enabled ->
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                         aodEnabled = enabled
                                         manager.setAlwaysOnDisplay(enabled)
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = statusBarHidden) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Hide Status Bar", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.VisibilityOff,
-                                    isChecked = statusBarHidden
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = statusBarHidden,
-                                    onCheckedChange = { hidden ->
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                                        statusBarHidden = hidden
-                                        manager.setStatusBarHidden(hidden)
                                     }
                                 )
                             }
@@ -1211,7 +1514,7 @@ fun SoundAndVibrationsPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = soundConfig.fasterVolumeSwitching,
                                     onCheckedChange = { enabled ->
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1297,7 +1600,7 @@ fun SoundAndVibrationsPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = soundConfig.disableSafeVolumeWarning,
                                     onCheckedChange = { disable ->
                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -1332,7 +1635,7 @@ fun SoundAndVibrationsPage(
                             )
                         },
                         trailingContent = {
-                            Switch(
+                            CleanSwitch(
                                 checked = soundConfig.perAppVolumeEnabled,
                                 onCheckedChange = { enabled ->
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)

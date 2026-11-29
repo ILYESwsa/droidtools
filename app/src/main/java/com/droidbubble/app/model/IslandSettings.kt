@@ -11,6 +11,7 @@ val DEFAULT_FEATURE_PRIORITIES = listOf(
     "PERSISTENT_CHARGING",
     "ALARM",
     "FPS",
+    "RAM",
     "WEATHER",
     "NETWORK_SPEED"
 )
@@ -63,6 +64,7 @@ data class IslandSettings(
     val alwaysShowPill: Boolean = false,
     val showDualActivityInCompact: Boolean = true,
     val showFps: Boolean = false,
+    val showRam: Boolean = false,
     val showWeather: Boolean = false,
     val showNetworkSpeed: Boolean = false,
     val showAlarm: Boolean = true,
@@ -75,6 +77,7 @@ data class IslandSettings(
     val fontKey: String = "DEFAULT",
     val swapActivitiesOnSwipe: Boolean = true,
     val blurredAlbumArtBackground: Boolean = false,
+    val fullCoverAlbumArtBackground: Boolean = false,
     val mediaBlurEqualizer: Boolean = false,
     val designLanguage: DesignLanguage = DesignLanguage.MATERIAL3,
     val glassEnabled: Boolean = false,
@@ -93,6 +96,8 @@ data class IslandSettings(
     val featurePriorities: List<String> = DEFAULT_FEATURE_PRIORITIES,
     val mediaControlAlignment: String = "CENTER",
     val mediaLayersOrder: List<String> = DEFAULT_MEDIA_LAYERS,
+    val mediaControlsScale: Float = 1.0f,
+    val mediaLyricsScale: Float = 1.0f,
     val droidbarEnabled: Boolean = false,
     val droidbarShowFlashlight: Boolean = true,
     val droidbarShowRingMode: Boolean = true,
@@ -104,9 +109,21 @@ data class IslandSettings(
     val droidbarCustomApps: List<String> = emptyList(),
     val droidbarShortcutIds: List<String> = emptyList(),
     val droidbarBackgroundOpacity: Float = 1.0f,
+    val droidbarCornerRadiusDp: Int = 26,
     val droidbarMaxHeightDp: Int = 600,
     val droidbarYOffsetDp: Int = 0,
-    val droidbarHapticsEnabled: Boolean = true
+    val droidbarHapticsEnabled: Boolean = true,
+    val droidbarElementShape: String = "COOKIE",
+    val droidbarShowMediaControls: Boolean = false,
+    val droidbarShowScreenLock: Boolean = false,
+    val droidbarShowPowerMenu: Boolean = false,
+    val droidbarShowAutoRotate: Boolean = false,
+    val droidbarShowDnd: Boolean = false,
+    val droidbarShowAirplaneMode: Boolean = false,
+    val droidbarShowBluetooth: Boolean = false,
+    val droidbarEdgeSide: String = "RIGHT",
+    val droidbarLayoutMode: String = "LIST",
+    val droidbarThreeColumnGridEnabled: Boolean = false
 ) {
     val isGlass: Boolean get() = designLanguage == DesignLanguage.GLASS || glassEnabled
     val isMaterial3: Boolean get() = designLanguage == DesignLanguage.MATERIAL3

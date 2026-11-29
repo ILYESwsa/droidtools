@@ -1,5 +1,6 @@
 package com.droidbubble.app.service
 
+import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -11,6 +12,7 @@ import android.view.Choreographer
 import android.view.WindowManager
 import com.droidbubble.app.island.IslandStateManager
 import com.droidbubble.app.model.FpsInfo
+import com.droidbubble.app.model.RamInfo
 import com.droidbubble.app.model.HourlyWeather
 import com.droidbubble.app.model.IslandSettings
 import com.droidbubble.app.model.NetworkSpeedInfo
@@ -38,6 +40,7 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var networkJob: Job? = null
     private var weatherJob: Job? = null
+    private var ramJob: Job? = null
     private var customCity: String = ""
     private var isFpsRunning = false
 
@@ -140,6 +143,15 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
             }
         }
 
+        if (settings.showRam) {
+            if (ramJob == null) {
+                startRamMonitoring()
+            }
+        } else {
+            ramJob?.cancel()
+            ramJob = null
+        }
+
         if (settings.showNetworkSpeed) {
             if (networkJob == null) {
                 startNetworkSpeedMonitoring()
@@ -178,7 +190,39 @@ class PersistentWidgetTelemetryManager(private val context: Context) {
         stopAlarmMonitoring()
         networkJob?.cancel()
         weatherJob?.cancel()
+        ramJob?.cancel()
         scope.cancel()
+    }
+
+    private fun startRamMonitoring() {
+        ramJob?.cancel()
+        ramJob = scope.launch(Dispatchers.IO) {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            val memInfo = ActivityManager.MemoryInfo()
+            while (isActive) {
+                if (am != null) {
+                    am.getMemoryInfo(memInfo)
+                    val totalGb = (memInfo.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)).toFloat()
+                    val availGb = (memInfo.availMem.toDouble() / (1024.0 * 1024.0 * 1024.0)).toFloat()
+                    val usedGb = (totalGb - availGb).coerceAtLeast(0f)
+                    val usedPct = if (memInfo.totalMem > 0L) {
+                        (((memInfo.totalMem - memInfo.availMem).toDouble() / memInfo.totalMem.toDouble()) * 100.0)
+                            .roundToInt()
+                            .coerceIn(0, 100)
+                    } else 0
+                    val info = RamInfo(
+                        usedGb = usedGb,
+                        totalGb = totalGb,
+                        usedPercent = usedPct,
+                        availableGb = availGb
+                    )
+                    withContext(Dispatchers.Main) {
+                        IslandStateManager.updateRam(info)
+                    }
+                }
+                delay(2000L)
+            }
+        }
     }
 
     private fun resolveDisplayHz() {

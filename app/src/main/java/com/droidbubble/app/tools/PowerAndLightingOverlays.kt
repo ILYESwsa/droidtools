@@ -1115,3 +1115,17 @@ private fun hsvToColor(hue: Float, saturation: Float, value: Float): Color {
     return Color(red = r1 + m, green = g1 + m, blue = b1 + m, alpha = 1f)
 }
 
+/**
+ * Full-screen hardware-accelerated color tint / reading mode filter overlay.
+ */
+class ScreenTintOverlayView(context: Context) : View(context) {
+    fun updateTint(colorArgb: Long, intensityPercent: Int) {
+        val alpha = ((intensityPercent.coerceIn(5, 75) / 100f) * 255f).toInt().coerceIn(10, 200)
+        val c = colorArgb.toInt()
+        val r = AndroidColor.red(c)
+        val g = AndroidColor.green(c)
+        val b = AndroidColor.blue(c)
+        setBackgroundColor(AndroidColor.argb(alpha, r, g, b))
+    }
+}
+

@@ -41,3 +41,10 @@ data class NetworkSpeedInfo(
     val pingMs: Int = 18,
     val sessionTotalMb: Long = 0L
 )
+
+data class RamInfo(
+    val usedGb: Float = 0f,
+    val totalGb: Float = 0f,
+    val usedPercent: Int = 0,
+    val availableGb: Float = 0f
+)

@@ -77,7 +77,45 @@ data class BatteryPowerConfig(
     val disableAodOnPowerSave: Boolean = false,
     val disableAnimationsOnPowerSave: Boolean = false,
     val darkModeOnPowerSave: Boolean = false,
-    val restrictAutoSyncOnPowerSave: Boolean = false
+    val restrictAutoSyncOnPowerSave: Boolean = false,
+    val chargeLimitAlertEnabled: Boolean = false,
+    val chargeLimitPercent: Int = 80, // 50..100
+    val chargeLimitSoundEnabled: Boolean = true
+)
+
+enum class ScreenTintPreset(val displayName: String, val colorArgb: Long) {
+    WARM("Warm", 0xFFFF8C24L),
+    SEPIA("Sepia", 0xFFD4A373L),
+    RED_NIGHT("Red Night", 0xFFFF1E1EL),
+    DIM_SLATE("Dim", 0xFF0A1020L)
+}
+
+data class ScreenTintConfig(
+    val enabled: Boolean = false,
+    val preset: ScreenTintPreset = ScreenTintPreset.WARM,
+    val intensityPercent: Int = 35
+)
+
+data class ShakeFlashlightConfig(
+    val enabled: Boolean = false,
+    val sensitivity: Int = 55,
+    val onlyWhenScreenOn: Boolean = false
+)
+
+data class NotificationHistoryEntry(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val packageName: String,
+    val appName: String,
+    val title: String,
+    val text: String,
+    val timestampMs: Long = System.currentTimeMillis(),
+    val autoDismissed: Boolean = false
+)
+
+data class NotificationFilterConfig(
+    val historyEnabled: Boolean = true,
+    val keywordFilterEnabled: Boolean = false,
+    val keywords: List<String> = emptyList()
 )
 
 enum class NotificationLightingStyle(val displayName: String) {
@@ -134,6 +172,15 @@ data class ActiveLightingEvent(
     val repeatCount: Int
 )
 
+data class DuoStatusConfig(
+    val sizeDp: Int = 34,
+    val xOffsetDp: Int = 12,
+    val yOffsetDp: Int = 6,
+    val showBatteryNumber: Boolean = true,
+    val showNetworkIcon: Boolean = true,
+    val showSignalDots: Boolean = true
+)
+
 class SystemToolsManager private constructor(private val context: Context) {
 
     private val prefs: SharedPreferences =
@@ -160,6 +207,38 @@ class SystemToolsManager private constructor(private val context: Context) {
 
     private val _activeLightingEvent = MutableStateFlow<ActiveLightingEvent?>(null)
     val activeLightingEvent: StateFlow<ActiveLightingEvent?> = _activeLightingEvent.asStateFlow()
+
+    private val _statusBarHidden = MutableStateFlow(ShizukuHelper.isSystemStatusBarIconsHidden(context))
+    val statusBarHidden: StateFlow<Boolean> = _statusBarHidden.asStateFlow()
+
+    private val _duoStatusEnabled = MutableStateFlow(prefs.getBoolean(KEY_DUO_STATUS_ENABLED, false))
+    val duoStatusEnabled: StateFlow<Boolean> = _duoStatusEnabled.asStateFlow()
+
+    private val _duoStatusConfig = MutableStateFlow(
+        DuoStatusConfig(
+            sizeDp = prefs.getInt(KEY_DUO_STATUS_SIZE_DP, 34).coerceIn(22, 56),
+            xOffsetDp = prefs.getInt(KEY_DUO_STATUS_X_DP, 12).coerceIn(0, 64),
+            yOffsetDp = prefs.getInt(KEY_DUO_STATUS_Y_DP, 6).coerceIn(0, 48),
+            showBatteryNumber = prefs.getBoolean(KEY_DUO_SHOW_BATTERY_NUMBER, true),
+            showNetworkIcon = prefs.getBoolean(KEY_DUO_SHOW_NETWORK_ICON, true),
+            showSignalDots = prefs.getBoolean(KEY_DUO_SHOW_SIGNAL_DOTS, true)
+        )
+    )
+    val duoStatusConfig: StateFlow<DuoStatusConfig> = _duoStatusConfig.asStateFlow()
+
+    private val _screenTintConfig = MutableStateFlow(ScreenTintConfig())
+    val screenTintConfig: StateFlow<ScreenTintConfig> = _screenTintConfig.asStateFlow()
+
+    private val _shakeFlashlightConfig = MutableStateFlow(ShakeFlashlightConfig())
+    val shakeFlashlightConfig: StateFlow<ShakeFlashlightConfig> = _shakeFlashlightConfig.asStateFlow()
+
+    private val _notificationFilterConfig = MutableStateFlow(NotificationFilterConfig())
+    val notificationFilterConfig: StateFlow<NotificationFilterConfig> = _notificationFilterConfig.asStateFlow()
+
+    private val _notificationHistory = MutableStateFlow<List<NotificationHistoryEntry>>(emptyList())
+    val notificationHistory: StateFlow<List<NotificationHistoryEntry>> = _notificationHistory.asStateFlow()
+
+    private var chargeLimitAlertFiredForSession: Boolean = false
 
     private var savedBrightnessBeforeReduction: Int? = null
     private var savedScreenTimeoutBeforeShort: Int? = null
@@ -235,7 +314,10 @@ class SystemToolsManager private constructor(private val context: Context) {
             disableAodOnPowerSave = prefs.getBoolean(KEY_BAT_DISABLE_AOD, false),
             disableAnimationsOnPowerSave = prefs.getBoolean(KEY_BAT_DISABLE_ANIMS, false),
             darkModeOnPowerSave = prefs.getBoolean(KEY_BAT_DARK_MODE, false),
-            restrictAutoSyncOnPowerSave = prefs.getBoolean(KEY_BAT_RESTRICT_SYNC, false)
+            restrictAutoSyncOnPowerSave = prefs.getBoolean(KEY_BAT_RESTRICT_SYNC, false),
+            chargeLimitAlertEnabled = prefs.getBoolean(KEY_BAT_CHARGE_LIMIT_ENABLED, false),
+            chargeLimitPercent = prefs.getInt(KEY_BAT_CHARGE_LIMIT_PCT, 80).coerceIn(50, 100),
+            chargeLimitSoundEnabled = prefs.getBoolean(KEY_BAT_CHARGE_LIMIT_SOUND, true)
         )
 
         // Load Notification Lighting Config
@@ -270,6 +352,38 @@ class SystemToolsManager private constructor(private val context: Context) {
             showOnLockScreen = prefs.getBoolean(KEY_LIGHT_LOCK_SCREEN, true),
             perAppConfigs = perAppLightList
         )
+
+        // Load Screen Tint Config
+        val tintPreset = runCatching {
+            ScreenTintPreset.valueOf(
+                prefs.getString(KEY_TINT_PRESET, ScreenTintPreset.WARM.name) ?: ScreenTintPreset.WARM.name
+            )
+        }.getOrDefault(ScreenTintPreset.WARM)
+        _screenTintConfig.value = ScreenTintConfig(
+            enabled = prefs.getBoolean(KEY_TINT_ENABLED, false),
+            preset = tintPreset,
+            intensityPercent = prefs.getInt(KEY_TINT_INTENSITY, 35).coerceIn(5, 75)
+        )
+
+        // Load Shake Flashlight Config
+        _shakeFlashlightConfig.value = ShakeFlashlightConfig(
+            enabled = prefs.getBoolean(KEY_SHAKE_FLASHLIGHT_ENABLED, false),
+            sensitivity = prefs.getInt(KEY_SHAKE_FLASHLIGHT_SENSITIVITY, 55).coerceIn(10, 100),
+            onlyWhenScreenOn = prefs.getBoolean(KEY_SHAKE_FLASHLIGHT_SCREEN_ON, false)
+        )
+
+        // Load Notification Filter & History
+        val keywordsJson = prefs.getString(KEY_NOTIF_FILTER_KEYWORDS, null)
+        val keywordsList = if (!keywordsJson.isNullOrBlank()) deserializeStringList(keywordsJson) else emptyList()
+        _notificationFilterConfig.value = NotificationFilterConfig(
+            historyEnabled = prefs.getBoolean(KEY_NOTIF_HISTORY_ENABLED, true),
+            keywordFilterEnabled = prefs.getBoolean(KEY_NOTIF_FILTER_ENABLED, false),
+            keywords = keywordsList
+        )
+        val historyJson = prefs.getString(KEY_NOTIF_HISTORY_JSON, null)
+        if (!historyJson.isNullOrBlank()) {
+            _notificationHistory.value = deserializeNotificationHistory(historyJson)
+        }
     }
 
     // =========================================================================
@@ -488,11 +602,50 @@ class SystemToolsManager private constructor(private val context: Context) {
     }
 
     fun isStatusBarHidden(): Boolean {
-        return ShizukuHelper.isSystemStatusBarIconsHidden(context)
+        val hidden = ShizukuHelper.isSystemStatusBarIconsHidden(context)
+        _statusBarHidden.value = hidden
+        return hidden
     }
 
     fun setStatusBarHidden(hidden: Boolean) {
-        ShizukuHelper.setSystemStatusBarIconsHidden(context, hidden)
+        _statusBarHidden.value = hidden
+        ShizukuHelper.setSystemStatusBarIconsHidden(
+            context = context,
+            hidden = hidden,
+            keepClockVisible = _duoStatusEnabled.value
+        )
+    }
+
+    fun setDuoStatusEnabled(enabled: Boolean) {
+        _duoStatusEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_DUO_STATUS_ENABLED, enabled).apply()
+        if (_statusBarHidden.value) {
+            ShizukuHelper.setSystemStatusBarIconsHidden(
+                context = context,
+                hidden = true,
+                keepClockVisible = enabled
+            )
+        }
+    }
+
+    fun updateDuoStatusConfig(config: DuoStatusConfig) {
+        val clamped = DuoStatusConfig(
+            sizeDp = config.sizeDp.coerceIn(22, 56),
+            xOffsetDp = config.xOffsetDp.coerceIn(0, 64),
+            yOffsetDp = config.yOffsetDp.coerceIn(0, 48),
+            showBatteryNumber = config.showBatteryNumber,
+            showNetworkIcon = config.showNetworkIcon,
+            showSignalDots = config.showSignalDots
+        )
+        _duoStatusConfig.value = clamped
+        prefs.edit()
+            .putInt(KEY_DUO_STATUS_SIZE_DP, clamped.sizeDp)
+            .putInt(KEY_DUO_STATUS_X_DP, clamped.xOffsetDp)
+            .putInt(KEY_DUO_STATUS_Y_DP, clamped.yOffsetDp)
+            .putBoolean(KEY_DUO_SHOW_BATTERY_NUMBER, clamped.showBatteryNumber)
+            .putBoolean(KEY_DUO_SHOW_NETWORK_ICON, clamped.showNetworkIcon)
+            .putBoolean(KEY_DUO_SHOW_SIGNAL_DOTS, clamped.showSignalDots)
+            .apply()
     }
 
     // =========================================================================
@@ -770,6 +923,9 @@ class SystemToolsManager private constructor(private val context: Context) {
             .putBoolean(KEY_BAT_DISABLE_ANIMS, next.disableAnimationsOnPowerSave)
             .putBoolean(KEY_BAT_DARK_MODE, next.darkModeOnPowerSave)
             .putBoolean(KEY_BAT_RESTRICT_SYNC, next.restrictAutoSyncOnPowerSave)
+            .putBoolean(KEY_BAT_CHARGE_LIMIT_ENABLED, next.chargeLimitAlertEnabled)
+            .putInt(KEY_BAT_CHARGE_LIMIT_PCT, next.chargeLimitPercent.coerceIn(50, 100))
+            .putBoolean(KEY_BAT_CHARGE_LIMIT_SOUND, next.chargeLimitSoundEnabled)
             .apply()
 
         if (prev.lowPowerModeEnabled != next.lowPowerModeEnabled) {
@@ -923,6 +1079,58 @@ class SystemToolsManager private constructor(private val context: Context) {
         if (cfg.brightnessReductionEnabled) {
             evaluateAutoBrightnessReduction(cfg, levelPercent, isCharging)
         }
+        if (!isCharging || levelPercent <= cfg.chargeLimitPercent - 2) {
+            chargeLimitAlertFiredForSession = false
+        }
+        if (cfg.chargeLimitAlertEnabled && isCharging && levelPercent >= cfg.chargeLimitPercent && !chargeLimitAlertFiredForSession) {
+            chargeLimitAlertFiredForSession = true
+            triggerChargeLimitAlert(levelPercent, cfg.chargeLimitSoundEnabled)
+        }
+    }
+
+    private fun triggerChargeLimitAlert(levelPercent: Int, playSound: Boolean) {
+        runCatching {
+            val pattern = longArrayOf(0, 220, 140, 280)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
+                vm?.defaultVibrator?.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+            } else {
+                @Suppress("DEPRECATION")
+                val v = context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v?.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+                } else {
+                    @Suppress("DEPRECATION")
+                    v?.vibrate(pattern, -1)
+                }
+            }
+        }
+        if (playSound) {
+            runCatching {
+                val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                android.media.RingtoneManager.getRingtone(context, uri)?.play()
+            }
+        }
+        runCatching {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+            val channelId = "droidtools_charge_limit"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = android.app.NotificationChannel(
+                    channelId,
+                    "Battery Charge Limit Alert",
+                    android.app.NotificationManager.IMPORTANCE_HIGH
+                )
+                nm.createNotificationChannel(ch)
+            }
+            val notif = androidx.core.app.NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(com.droidbubble.app.R.drawable.ic_notification_island)
+                .setContentTitle("Battery reached $levelPercent%")
+                .setContentText("Unplug charger to protect battery health")
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(4902, notif)
+        }
     }
 
     // =========================================================================
@@ -1016,6 +1224,112 @@ class SystemToolsManager private constructor(private val context: Context) {
 
     fun clearActiveLightingEvent() {
         _activeLightingEvent.value = null
+    }
+
+    // =========================================================================
+    // SCREEN TINT, SHAKE FLASHLIGHT, NOTIF FILTER/HISTORY, FOCUS & CURTAIN
+    // =========================================================================
+
+    fun updateScreenTintConfig(update: (ScreenTintConfig) -> ScreenTintConfig) {
+        val next = update(_screenTintConfig.value).let {
+            it.copy(intensityPercent = it.intensityPercent.coerceIn(5, 75))
+        }
+        _screenTintConfig.value = next
+        prefs.edit()
+            .putBoolean(KEY_TINT_ENABLED, next.enabled)
+            .putString(KEY_TINT_PRESET, next.preset.name)
+            .putInt(KEY_TINT_INTENSITY, next.intensityPercent)
+            .apply()
+    }
+
+    fun updateShakeFlashlightConfig(update: (ShakeFlashlightConfig) -> ShakeFlashlightConfig) {
+        val next = update(_shakeFlashlightConfig.value).let {
+            it.copy(sensitivity = it.sensitivity.coerceIn(10, 100))
+        }
+        _shakeFlashlightConfig.value = next
+        prefs.edit()
+            .putBoolean(KEY_SHAKE_FLASHLIGHT_ENABLED, next.enabled)
+            .putInt(KEY_SHAKE_FLASHLIGHT_SENSITIVITY, next.sensitivity)
+            .putBoolean(KEY_SHAKE_FLASHLIGHT_SCREEN_ON, next.onlyWhenScreenOn)
+            .apply()
+    }
+
+    fun updateNotificationFilterConfig(update: (NotificationFilterConfig) -> NotificationFilterConfig) {
+        val next = update(_notificationFilterConfig.value)
+        _notificationFilterConfig.value = next
+        prefs.edit()
+            .putBoolean(KEY_NOTIF_HISTORY_ENABLED, next.historyEnabled)
+            .putBoolean(KEY_NOTIF_FILTER_ENABLED, next.keywordFilterEnabled)
+            .putString(KEY_NOTIF_FILTER_KEYWORDS, serializeStringList(next.keywords))
+            .apply()
+    }
+
+    fun addSpamKeyword(keyword: String) {
+        val trimmed = keyword.trim()
+        if (trimmed.isBlank()) return
+        updateNotificationFilterConfig { cfg ->
+            if (cfg.keywords.any { it.equals(trimmed, ignoreCase = true) }) cfg
+            else cfg.copy(keywords = cfg.keywords + trimmed)
+        }
+    }
+
+    fun removeSpamKeyword(keyword: String) {
+        updateNotificationFilterConfig { cfg ->
+            cfg.copy(keywords = cfg.keywords.filterNot { it == keyword })
+        }
+    }
+
+    fun matchesSpamKeyword(title: String?, text: String?, appName: String?): Boolean {
+        val cfg = _notificationFilterConfig.value
+        if (!cfg.keywordFilterEnabled || cfg.keywords.isEmpty()) return false
+        val haystack = "${title.orEmpty()} ${text.orEmpty()} ${appName.orEmpty()}".lowercase()
+        return cfg.keywords.any { kw ->
+            val t = kw.trim().lowercase()
+            t.isNotEmpty() && haystack.contains(t)
+        }
+    }
+
+    fun recordNotificationHistory(
+        packageName: String,
+        appName: String,
+        title: String,
+        text: String,
+        autoDismissed: Boolean
+    ) {
+        if (!_notificationFilterConfig.value.historyEnabled) return
+        val now = System.currentTimeMillis()
+        val current = _notificationHistory.value
+        val top = current.firstOrNull()
+        if (top != null &&
+            top.packageName == packageName &&
+            top.title == title &&
+            top.text == text &&
+            (now - top.timestampMs) < 2500L
+        ) {
+            return
+        }
+        val entry = NotificationHistoryEntry(
+            packageName = packageName,
+            appName = appName,
+            title = title,
+            text = text,
+            timestampMs = now,
+            autoDismissed = autoDismissed
+        )
+        val updated = (listOf(entry) + current).take(100)
+        _notificationHistory.value = updated
+        prefs.edit().putString(KEY_NOTIF_HISTORY_JSON, serializeNotificationHistory(updated)).apply()
+    }
+
+    fun clearNotificationHistory() {
+        _notificationHistory.value = emptyList()
+        prefs.edit().remove(KEY_NOTIF_HISTORY_JSON).apply()
+    }
+
+    fun deleteNotificationHistoryItem(id: String) {
+        val updated = _notificationHistory.value.filterNot { it.id == id }
+        _notificationHistory.value = updated
+        prefs.edit().putString(KEY_NOTIF_HISTORY_JSON, serializeNotificationHistory(updated)).apply()
     }
 
     // =========================================================================
@@ -1142,6 +1456,62 @@ class SystemToolsManager private constructor(private val context: Context) {
         return list
     }
 
+    private fun serializeStringList(list: List<String>): String {
+        val arr = JSONArray()
+        list.forEach { arr.put(it) }
+        return arr.toString()
+    }
+
+    private fun deserializeStringList(json: String): List<String> {
+        val list = mutableListOf<String>()
+        runCatching {
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val s = arr.optString(i)
+                if (s.isNotBlank()) list.add(s)
+            }
+        }
+        return list
+    }
+
+    private fun serializeNotificationHistory(list: List<NotificationHistoryEntry>): String {
+        val arr = JSONArray()
+        for (e in list) {
+            val o = JSONObject()
+            o.put("id", e.id)
+            o.put("packageName", e.packageName)
+            o.put("appName", e.appName)
+            o.put("title", e.title)
+            o.put("text", e.text)
+            o.put("timestampMs", e.timestampMs)
+            o.put("autoDismissed", e.autoDismissed)
+            arr.put(o)
+        }
+        return arr.toString()
+    }
+
+    private fun deserializeNotificationHistory(json: String): List<NotificationHistoryEntry> {
+        val list = mutableListOf<NotificationHistoryEntry>()
+        runCatching {
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list.add(
+                    NotificationHistoryEntry(
+                        id = o.optString("id", java.util.UUID.randomUUID().toString()),
+                        packageName = o.optString("packageName"),
+                        appName = o.optString("appName"),
+                        title = o.optString("title"),
+                        text = o.optString("text"),
+                        timestampMs = o.optLong("timestampMs", 0L),
+                        autoDismissed = o.optBoolean("autoDismissed", false)
+                    )
+                )
+            }
+        }
+        return list
+    }
+
     companion object {
         private const val KEY_BRIGHTNESS_ROUTINES = "brightness_theme_routines"
         private const val KEY_NL_INTENSITY = "nl_intensity"
@@ -1184,6 +1554,30 @@ class SystemToolsManager private constructor(private val context: Context) {
         private const val KEY_LIGHT_SCREEN_ON = "light_screen_on"
         private const val KEY_LIGHT_LOCK_SCREEN = "light_lock_screen"
         private const val KEY_LIGHT_PER_APP = "light_per_app"
+        private const val KEY_DUO_STATUS_ENABLED = "duo_status_enabled"
+        private const val KEY_DUO_STATUS_SIZE_DP = "duo_status_size_dp"
+        private const val KEY_DUO_STATUS_X_DP = "duo_status_x_dp"
+        private const val KEY_DUO_STATUS_Y_DP = "duo_status_y_dp"
+        private const val KEY_DUO_SHOW_BATTERY_NUMBER = "duo_show_battery_number"
+        private const val KEY_DUO_SHOW_NETWORK_ICON = "duo_show_network_icon"
+        private const val KEY_DUO_SHOW_SIGNAL_DOTS = "duo_show_signal_dots"
+
+        private const val KEY_BAT_CHARGE_LIMIT_ENABLED = "bat_charge_limit_enabled"
+        private const val KEY_BAT_CHARGE_LIMIT_PCT = "bat_charge_limit_pct"
+        private const val KEY_BAT_CHARGE_LIMIT_SOUND = "bat_charge_limit_sound"
+
+        private const val KEY_TINT_ENABLED = "screen_tint_enabled"
+        private const val KEY_TINT_PRESET = "screen_tint_preset"
+        private const val KEY_TINT_INTENSITY = "screen_tint_intensity"
+
+        private const val KEY_SHAKE_FLASHLIGHT_ENABLED = "shake_flashlight_enabled"
+        private const val KEY_SHAKE_FLASHLIGHT_SENSITIVITY = "shake_flashlight_sensitivity"
+        private const val KEY_SHAKE_FLASHLIGHT_SCREEN_ON = "shake_flashlight_screen_on"
+
+        private const val KEY_NOTIF_HISTORY_ENABLED = "notif_history_enabled"
+        private const val KEY_NOTIF_FILTER_ENABLED = "notif_filter_enabled"
+        private const val KEY_NOTIF_FILTER_KEYWORDS = "notif_filter_keywords"
+        private const val KEY_NOTIF_HISTORY_JSON = "notif_history_json"
 
         @Volatile
         private var instance: SystemToolsManager? = null

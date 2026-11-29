@@ -122,6 +122,10 @@ class IslandOverlayService : Service() {
     private var isDroidbarExpanded: Boolean = false
     private var pixelGridView: com.droidbubble.app.tools.PixelGridOverlayView? = null
     private var lightingOverlayView: ComposeView? = null
+    private var duoStatusOverlayView: ComposeView? = null
+    private var screenTintView: com.droidbubble.app.tools.ScreenTintOverlayView? = null
+    private var sensorManager: android.hardware.SensorManager? = null
+    private var shakeSensorListener: android.hardware.SensorEventListener? = null
 
     private val lifecycleOwner = CustomLifecycleOwner()
     private var currentSettings = IslandSettings()
@@ -846,7 +850,7 @@ class IslandOverlayService : Service() {
         val isDeviceLocked = IslandStateManager.isDeviceLocked.value
         val allowedInOrientation = currentSettings.isEnabled && (currentSettings.showInLandscape || !isLandscape) && (!currentSettings.hideOnLockScreen || !isDeviceLocked)
         val isOccupied = IslandStateManager.isOccupied && allowedInOrientation
-        val hasPersistentWidgets = (currentSettings.showFps || currentSettings.showWeather || currentSettings.showNetworkSpeed || (currentSettings.showAlarm && IslandStateManager.isAlarmActive) || (currentSettings.persistentCharging && IslandStateManager.isPersistentChargingActive)) && allowedInOrientation
+        val hasPersistentWidgets = (currentSettings.showFps || currentSettings.showRam || currentSettings.showWeather || currentSettings.showNetworkSpeed || (currentSettings.showAlarm && IslandStateManager.isAlarmActive) || (currentSettings.persistentCharging && IslandStateManager.isPersistentChargingActive)) && allowedInOrientation
         val shouldShowCompact = (isOccupied || currentSettings.alwaysShowPill || hasPersistentWidgets) && allowedInOrientation
 
         val mainHalf = (currentSettings.widthDp * 0.90f).coerceAtLeast(80f) / 2f
@@ -919,6 +923,7 @@ class IslandOverlayService : Service() {
                             val interactive = IslandStateManager.isOccupied ||
                                 liveSettings.alwaysShowPill ||
                                 liveSettings.showFps ||
+                                liveSettings.showRam ||
                                 liveSettings.showWeather ||
                                 liveSettings.showNetworkSpeed ||
                                 (liveSettings.showAlarm && IslandStateManager.isAlarmActive) ||
@@ -1082,6 +1087,7 @@ class IslandOverlayService : Service() {
         val density = resources.displayMetrics.density
 
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        touchManager?.isExpanded = expanded
         val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (km != null) {
             IslandStateManager.setDeviceLocked(km.isKeyguardLocked)
@@ -1147,7 +1153,7 @@ class IslandOverlayService : Service() {
                     isClipboard ||
                     isAlarm ||
                     isTaskConfirmation
-            val hasPersistentWidgets = currentSettings.showFps || currentSettings.showWeather || currentSettings.showNetworkSpeed || isAlarm
+            val hasPersistentWidgets = currentSettings.showFps || currentSettings.showRam || currentSettings.showWeather || currentSettings.showNetworkSpeed || isAlarm
             val shouldShowCompact = isOccupied || currentSettings.alwaysShowPill || hasPersistentWidgets
 
             // Use a unified compact window width across all compact states (single, dual, charging, unlock, ringer)
@@ -1280,7 +1286,8 @@ class IslandOverlayService : Service() {
             flags,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
+            val edgeGravity = if (currentSettings.droidbarEdgeSide == "LEFT") Gravity.START else Gravity.END
+            gravity = Gravity.TOP or edgeGravity
             x = 0
             y = initialY
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -1344,6 +1351,7 @@ class IslandOverlayService : Service() {
         val realScreenHeight = getRealScreenHeight(wm)
 
         if (isExpanded) {
+            params.gravity = Gravity.TOP or Gravity.START
             params.width = WindowManager.LayoutParams.MATCH_PARENT
             params.height = WindowManager.LayoutParams.MATCH_PARENT
             params.x = 0
@@ -1352,6 +1360,8 @@ class IslandOverlayService : Service() {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         } else {
+            val edgeGravity = if (currentSettings.droidbarEdgeSide == "LEFT") Gravity.START else Gravity.END
+            params.gravity = Gravity.TOP or edgeGravity
             params.width = (32 * density).toInt()
             params.height = (72 * density).toInt()
             params.x = 0
@@ -1386,6 +1396,9 @@ override fun onDestroy() {
         removeDroidbar()
         removePixelGridOverlay()
         removeLightingOverlay()
+        removeDuoStatusOverlay()
+        removeScreenTintOverlay()
+        unregisterShakeFlashlightListener()
         super.onDestroy()
         if (serviceInstance === this) {
             serviceInstance = null
@@ -1451,6 +1464,37 @@ override fun onDestroy() {
                     if (toolsManager.activeLightingEvent.value == null) {
                         removeLightingOverlay()
                     }
+                }
+            }
+        }
+        serviceScope.launch {
+            kotlinx.coroutines.flow.combine(
+                toolsManager.statusBarHidden,
+                toolsManager.duoStatusEnabled,
+                toolsManager.duoStatusConfig
+            ) { hidden, duo, cfg -> Triple(hidden && duo, cfg.xOffsetDp, cfg.yOffsetDp) }.collectLatest { (showDuo, xDp, yDp) ->
+                if (showDuo && Settings.canDrawOverlays(this@IslandOverlayService)) {
+                    ensureDuoStatusOverlayShown(xDp, yDp)
+                } else {
+                    removeDuoStatusOverlay()
+                }
+            }
+        }
+        serviceScope.launch {
+            toolsManager.screenTintConfig.collectLatest { cfg ->
+                if (cfg.enabled && Settings.canDrawOverlays(this@IslandOverlayService)) {
+                    showOrUpdateScreenTintOverlay(cfg.preset.colorArgb, cfg.intensityPercent)
+                } else {
+                    removeScreenTintOverlay()
+                }
+            }
+        }
+        serviceScope.launch {
+            toolsManager.shakeFlashlightConfig.collectLatest { cfg ->
+                if (cfg.enabled) {
+                    registerShakeFlashlightListener(cfg.sensitivity, cfg.onlyWhenScreenOn)
+                } else {
+                    unregisterShakeFlashlightListener()
                 }
             }
         }
@@ -1567,6 +1611,216 @@ override fun onDestroy() {
             runCatching { windowManager?.removeView(v) }
         }
         lightingOverlayView = null
+    }
+
+    private fun ensureDuoStatusOverlayShown(xOffsetDp: Int, yOffsetDp: Int) {
+        val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as? WindowManager) ?: return
+        windowManager = wm
+        val density = resources.displayMetrics.density
+
+        val existing = duoStatusOverlayView
+        if (existing != null) {
+            val lp = existing.layoutParams as? WindowManager.LayoutParams
+            if (lp != null) {
+                lp.x = (xOffsetDp * density).toInt()
+                lp.y = (yOffsetDp * density).toInt()
+                runCatching { wm.updateViewLayout(existing, lp) }
+            }
+            return
+        }
+
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            type,
+            flags,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = (xOffsetDp * density).toInt()
+            y = (yOffsetDp * density).toInt()
+            windowAnimations = 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        disableMoveAnimation(params)
+
+        val toolsManager = com.droidbubble.app.tools.SystemToolsManager.getInstance(applicationContext)
+        val v = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(lifecycleOwner)
+            setViewTreeSavedStateRegistryOwner(lifecycleOwner)
+            setViewTreeViewModelStoreOwner(lifecycleOwner)
+            fitsSystemWindows = false
+            setContent {
+                val cfg by toolsManager.duoStatusConfig.collectAsState()
+                com.droidbubble.app.tools.DuoStatusOverlay(
+                    sizeDp = cfg.sizeDp,
+                    showBatteryNumber = cfg.showBatteryNumber,
+                    showNetworkIcon = cfg.showNetworkIcon,
+                    showSignalDots = cfg.showSignalDots
+                )
+            }
+        }
+        duoStatusOverlayView = v
+        runCatching { wm.addView(v, params) }
+    }
+
+    private fun removeDuoStatusOverlay() {
+        duoStatusOverlayView?.let { v ->
+            runCatching { windowManager?.removeView(v) }
+        }
+        duoStatusOverlayView = null
+    }
+
+    private fun overlayWindowType(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+    }
+
+    private fun applyCutoutMode(params: WindowManager.LayoutParams) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+    }
+
+    private fun showOrUpdateScreenTintOverlay(colorArgb: Long, intensityPercent: Int) {
+        val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as? WindowManager) ?: return
+        windowManager = wm
+        val existing = screenTintView
+        if (existing != null) {
+            existing.updateTint(colorArgb, intensityPercent)
+            return
+        }
+        val flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            overlayWindowType(),
+            flags,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            windowAnimations = 0
+            applyCutoutMode(this)
+        }
+        disableMoveAnimation(params)
+        val v = com.droidbubble.app.tools.ScreenTintOverlayView(this).apply {
+            updateTint(colorArgb, intensityPercent)
+        }
+        screenTintView = v
+        runCatching { wm.addView(v, params) }
+    }
+
+    private fun removeScreenTintOverlay() {
+        screenTintView?.let { v -> runCatching { windowManager?.removeView(v) } }
+        screenTintView = null
+    }
+
+    private fun registerShakeFlashlightListener(sensitivity: Int, onlyWhenScreenOn: Boolean) {
+        unregisterShakeFlashlightListener()
+        val sm = sensorManager ?: (getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager) ?: return
+        sensorManager = sm
+        val linearSensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_LINEAR_ACCELERATION)
+        val accelSensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+        val targetSensor = linearSensor ?: accelSensor ?: return
+        val isLinear = linearSensor != null
+        val threshold = 26f - (sensitivity.coerceIn(10, 100) / 100f) * 13f
+
+        val listener = object : android.hardware.SensorEventListener {
+            private var lastPeakMs = 0L
+            private var lastTriggerMs = 0L
+
+            override fun onSensorChanged(event: android.hardware.SensorEvent?) {
+                if (event == null) return
+                if (onlyWhenScreenOn) {
+                    val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                    if (pm?.isInteractive != true) return
+                }
+                val x = event.values[0]
+                val y = event.values[1]
+                val z = event.values[2]
+                val rawMag = kotlin.math.sqrt(x * x + y * y + z * z)
+                val mag = if (isLinear) rawMag else kotlin.math.abs(rawMag - 9.81f)
+                if (mag < threshold) return
+
+                val now = System.currentTimeMillis()
+                if (now - lastTriggerMs < 1200L) return
+                if (lastPeakMs == 0L || (now - lastPeakMs) > 650L) {
+                    lastPeakMs = now
+                } else if ((now - lastPeakMs) >= 120L) {
+                    lastPeakMs = 0L
+                    lastTriggerMs = now
+                    toggleTorchFromShake()
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+        }
+        shakeSensorListener = listener
+        runCatching {
+            sm.registerListener(listener, targetSensor, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+        }
+    }
+
+    private fun unregisterShakeFlashlightListener() {
+        shakeSensorListener?.let { listener ->
+            runCatching { sensorManager?.unregisterListener(listener) }
+        }
+        shakeSensorListener = null
+    }
+
+    private fun toggleTorchFromShake() {
+        val cm = cameraManager ?: (getSystemService(Context.CAMERA_SERVICE) as? CameraManager) ?: return
+        val id = torchCameraId ?: return
+        val currentlyOn = IslandStateManager.isFlashlightOn.value
+        runCatching {
+            cm.setTorchMode(id, !currentlyOn)
+        }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
+                vm?.defaultVibrator?.vibrate(
+                    android.os.VibrationEffect.createOneShot(45L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                val v = getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    v?.vibrate(
+                        android.os.VibrationEffect.createOneShot(45L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    v?.vibrate(45L)
+                }
+            }
+        }
     }
 
     private fun startSystemToolsScheduleChecker() {

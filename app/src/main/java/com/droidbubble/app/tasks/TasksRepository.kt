@@ -237,6 +237,26 @@ class TasksRepository(context: Context) {
                         aObj.put("durationValue", action.durationValue)
                         aObj.put("isMilliseconds", action.isMilliseconds)
                     }
+                    is TaskAction.RunShortcut -> {
+                        aObj.put("type", "run_shortcut")
+                        aObj.put("shortcutId", action.shortcutId)
+                        aObj.put("shortcutName", action.shortcutName)
+                    }
+                    is TaskAction.StopShortcut -> {
+                        aObj.put("type", "stop_shortcut")
+                    }
+                    is TaskAction.Vibrate -> {
+                        aObj.put("type", "vibrate")
+                        aObj.put("durationMs", action.durationMs)
+                        aObj.put("intensity", action.intensity)
+                    }
+                    is TaskAction.OpenLink -> {
+                        aObj.put("type", "open_link")
+                        aObj.put("url", action.url)
+                    }
+                    is TaskAction.LockDevice -> {
+                        aObj.put("type", "lock_device")
+                    }
                 }
                 actionsArray.put(aObj)
             }
@@ -377,6 +397,19 @@ class TasksRepository(context: Context) {
                                 durationValue = aObj.optString("durationValue", "1"),
                                 isMilliseconds = aObj.optBoolean("isMilliseconds", false)
                             )
+                            "run_shortcut" -> TaskAction.RunShortcut(
+                                shortcutId = aObj.optString("shortcutId", ""),
+                                shortcutName = aObj.optString("shortcutName", "")
+                            )
+                            "stop_shortcut" -> TaskAction.StopShortcut
+                            "vibrate" -> TaskAction.Vibrate(
+                                durationMs = aObj.optInt("durationMs", 200),
+                                intensity = aObj.optInt("intensity", 180)
+                            )
+                            "open_link" -> TaskAction.OpenLink(
+                                url = aObj.optString("url", "https://")
+                            )
+                            "lock_device" -> TaskAction.LockDevice
                             else -> null
                         }
                         if (action != null) actionsList.add(action)

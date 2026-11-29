@@ -104,6 +104,7 @@ enum class IslandPriority {
     CHARGING,
     ALARM,
     FPS,
+    RAM,
     WEATHER,
     NETWORK_SPEED,
     IDLE

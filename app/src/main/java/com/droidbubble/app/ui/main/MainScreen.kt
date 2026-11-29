@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
@@ -23,8 +24,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.lazy.rememberLazyListState
 
-import com.droidbubble.app.island.M3CookieShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import com.droidbubble.app.island.M3CloverShape
 import com.droidbubble.app.island.M3Cookie6Shape
+import com.droidbubble.app.island.M3CookieShape
+import com.droidbubble.app.island.M3FlowerShape
+import com.droidbubble.app.island.M3SquircleShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.filled.Settings
@@ -142,12 +148,17 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.LinearScale
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.DoNotDisturbOn
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RoundedCorner
@@ -166,6 +177,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.FontDownload
 import androidx.compose.material3.RadioButton
+import com.droidbubble.app.theme.CleanSwitch
 import com.droidbubble.app.theme.ISLAND_FONTS
 import com.droidbubble.app.model.DEFAULT_FEATURE_PRIORITIES
 import com.droidbubble.app.model.DesignLanguage
@@ -209,6 +221,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -269,7 +282,8 @@ enum class MainScreenPage {
     DISPLAY_SETTINGS,
     SOUND_AND_VIBRATIONS,
     BATTERY_AND_POWER_SAVING,
-    NOTIFICATIONS
+    NOTIFICATIONS,
+    FOCUS_PRIVACY_GESTURES
 }
 
 
@@ -416,6 +430,7 @@ fun MainScreen(
     var showSoundAndVibrationsPage by remember { mutableStateOf(false) }
     var showBatteryAndPowerSavingPage by remember { mutableStateOf(false) }
     var showNotificationsPage by remember { mutableStateOf(false) }
+    var showFocusPrivacyGesturesPage by remember { mutableStateOf(false) }
     var selectedRootTab by remember { mutableIntStateOf(0) }
     var showFeedbackSheet by remember { mutableStateOf(false) }
     var feedbackType by remember { mutableStateOf(FeedbackType.BUG) }
@@ -451,6 +466,7 @@ fun MainScreen(
     }
 
     val currentNavPage = when {
+        showFocusPrivacyGesturesPage -> MainScreenPage.FOCUS_PRIVACY_GESTURES
         showNotificationsPage -> MainScreenPage.NOTIFICATIONS
         showBatteryAndPowerSavingPage -> MainScreenPage.BATTERY_AND_POWER_SAVING
         showDisplaySettingsPage -> MainScreenPage.DISPLAY_SETTINGS
@@ -575,6 +591,12 @@ fun MainScreen(
                     modifier = modifier
                 )
             }
+            MainScreenPage.FOCUS_PRIVACY_GESTURES -> {
+                com.droidbubble.app.tools.FocusPrivacyGesturesPage(
+                    onBack = { showFocusPrivacyGesturesPage = false },
+                    modifier = modifier
+                )
+            }
             MainScreenPage.GENERAL -> {
                 GeneralPage(
                     settings = settings,
@@ -686,17 +708,43 @@ fun MainScreen(
                                     verticalBias = 0f
                                 )
                             ) {
+                                val appLogo = remember(context) {
+                                    runCatching {
+                                        context.packageManager.getApplicationIcon(context.packageName)
+                                            .toBitmap()
+                                            .asImageBitmap()
+                                    }.getOrNull()
+                                }
                                 Column(
                                     horizontalAlignment = BiasAlignment.Horizontal(-1f + smoothProgress),
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    Text(
-                                        text = "Droidtools",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = titleSize,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        letterSpacing = if (smoothProgress > 0.05f) (0.5.sp * smoothProgress) else 0.sp
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (appLogo != null && smoothProgress > 0.01f) {
+                                            Image(
+                                                bitmap = appLogo,
+                                                contentDescription = "Droidtools Logo",
+                                                modifier = Modifier
+                                                    .size((smoothProgress * 32f).dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .graphicsLayer {
+                                                        alpha = smoothProgress
+                                                        scaleX = 0.7f + 0.3f * smoothProgress
+                                                        scaleY = 0.7f + 0.3f * smoothProgress
+                                                    }
+                                            )
+                                            Spacer(modifier = Modifier.width((smoothProgress * 10f).dp))
+                                        }
+                                        Text(
+                                            text = "Droidtools",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = titleSize,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            letterSpacing = if (smoothProgress > 0.05f) (0.5.sp * smoothProgress) else 0.sp
+                                        )
+                                    }
                                     Spacer(modifier = Modifier.height((smoothProgress * 4f).dp))
                                     Column(
                                         modifier = Modifier
@@ -992,7 +1040,7 @@ fun MainScreen(
                                                     )
                                                 }
 
-                                                SettingsCardItem(position = GroupPosition.BOTTOM) {
+                                                SettingsCardItem(position = GroupPosition.MIDDLE) {
                                                     ListItem(
                                                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                                         headlineContent = { Text("Notifications", fontWeight = FontWeight.SemiBold) },
@@ -1008,6 +1056,25 @@ fun MainScreen(
                                                             )
                                                         },
                                                         modifier = Modifier.clickable { showNotificationsPage = true }
+                                                    )
+                                                }
+
+                                                SettingsCardItem(position = GroupPosition.BOTTOM) {
+                                                    ListItem(
+                                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                                        headlineContent = { Text("Gestures", fontWeight = FontWeight.SemiBold) },
+                                                        leadingContent = {
+                                                            CookieIconBox(icon = Icons.Default.TouchApp)
+                                                        },
+                                                        trailingContent = {
+                                                            Icon(
+                                                                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                                                contentDescription = "Open Gestures",
+                                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        },
+                                                        modifier = Modifier.clickable { showFocusPrivacyGesturesPage = true }
                                                     )
                                                 }
                                             }
@@ -1194,7 +1261,7 @@ fun MainScreen(
                             Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
                         trailingContent = {
-                            Switch(
+                            CleanSwitch(
                                 checked = settings.isEnabled,
                                 onCheckedChange = { enabled ->
                                     viewModel.toggleEnabled(context, enabled)
@@ -1236,14 +1303,14 @@ fun MainScreen(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { showAppearancePage = true },
-                            headlineContent = { Text("Appearance & Feedback", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text("Visuals", fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(icon = Icons.Default.Palette)
                             },
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Open Appearance & Feedback",
+                                    contentDescription = "Open Visuals",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1274,14 +1341,14 @@ fun MainScreen(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { showGeneralPage = true },
-                            headlineContent = { Text("General", fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text("Behaviour", fontWeight = FontWeight.SemiBold) },
                             leadingContent = {
                                 CookieIconBox(icon = Icons.Default.Tune)
                             },
                             trailingContent = {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                    contentDescription = "Open General",
+                                    contentDescription = "Open Behaviour",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1357,6 +1424,7 @@ fun MainScreen(
                                 "ALARM" -> settings.showAlarm
                                 "TIMER" -> settings.showTimer
                                 "FPS" -> settings.showFps
+                                "RAM" -> settings.showRam
                                 "WEATHER" -> settings.showWeather
                                 "NETWORK_SPEED" -> settings.showNetworkSpeed
                                 else -> false
@@ -1373,6 +1441,7 @@ fun MainScreen(
                                 "ALARM" -> "Upcoming Alarms"
                                 "TIMER" -> "Timers"
                                 "FPS" -> "FPS Counter"
+                                "RAM" -> "RAM Usage"
                                 "WEATHER" -> "Weather & Temperature"
                                 "NETWORK_SPEED" -> "Wi-Fi & Network Speed"
                                 else -> currentKey
@@ -1389,6 +1458,7 @@ fun MainScreen(
                                 "ALARM" -> Icons.Default.Alarm
                                 "TIMER" -> Icons.Default.Timer
                                 "FPS" -> Icons.Default.Speed
+                                "RAM" -> Icons.Default.Memory
                                 "WEATHER" -> Icons.Default.WbSunny
                                 "NETWORK_SPEED" -> Icons.Default.Wifi
                                 else -> Icons.Default.Apps
@@ -1489,7 +1559,7 @@ fun MainScreen(
                                         }
                                     },
                                     trailingContent = {
-                                        Switch(
+                                        CleanSwitch(
                                             checked = isFeatureChecked,
                                             onCheckedChange = { checked ->
                                                 viewModel.updateSettings { s ->
@@ -1501,6 +1571,7 @@ fun MainScreen(
                                                         "RECORDING" -> s.copy(showScreenRecording = checked)
                                                         "FLASHLIGHT" -> s.copy(showFlashlight = checked)
                                                         "FPS" -> s.copy(showFps = checked)
+                                                        "RAM" -> s.copy(showRam = checked)
                                                         "WEATHER" -> s.copy(showWeather = checked)
                                                         "NETWORK_SPEED" -> s.copy(showNetworkSpeed = checked)
                                                         "PERSISTENT_CHARGING" -> s.copy(persistentCharging = checked)
@@ -1540,7 +1611,7 @@ fun MainScreen(
                                 Icon(Icons.Default.Bluetooth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.showBluetooth,
                                     onCheckedChange = { show ->
                                         viewModel.updateSettings { it.copy(showBluetooth = show) }
@@ -1558,7 +1629,7 @@ fun MainScreen(
                                 Icon(Icons.Default.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.showCharging,
                                     onCheckedChange = { show ->
                                         viewModel.updateSettings { it.copy(showCharging = show) }
@@ -1576,7 +1647,7 @@ fun MainScreen(
                                 Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.showRingerMode,
                                     onCheckedChange = { show ->
                                         viewModel.updateSettings { it.copy(showRingerMode = show) }
@@ -1594,7 +1665,7 @@ fun MainScreen(
                                 Icon(Icons.Default.AirplanemodeActive, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.showAirplaneMode,
                                     onCheckedChange = { show ->
                                         viewModel.updateSettings { it.copy(showAirplaneMode = show) }
@@ -1612,7 +1683,7 @@ fun MainScreen(
                                 Icon(Icons.Default.ContentPaste, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.showClipboard,
                                     onCheckedChange = { show ->
                                         viewModel.updateSettings { it.copy(showClipboard = show) }
@@ -1703,7 +1774,7 @@ fun MainScreen(
                                 }
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = !app.isBlocked,
                                     onCheckedChange = {
                                         viewModel.toggleAppBlocked(app.packageName)
@@ -1891,38 +1962,65 @@ fun MainScreen(
                     )
                 }
 
-                // Category Selection: Bug Report vs Feature Suggestion
+                // Category Selection: M3 2-way Segmented Control
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    FilterChip(
-                        selected = feedbackType == FeedbackType.BUG,
-                        onClick = { feedbackType = FeedbackType.BUG },
-                        label = { Text("Bug Report", fontWeight = FontWeight.SemiBold) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.BugReport,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
+                    val feedbackOptions = listOf(
+                        FeedbackType.BUG to "Bug Report",
+                        FeedbackType.FEATURE to "Feature Idea"
                     )
-                    FilterChip(
-                        selected = feedbackType == FeedbackType.FEATURE,
-                        onClick = { feedbackType = FeedbackType.FEATURE },
-                        label = { Text("Feature Idea", fontWeight = FontWeight.SemiBold) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Lightbulb,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    feedbackOptions.forEachIndexed { index, (type, label) ->
+                        val isSelected = feedbackType == type
+                        val segShape = getHorizontalSegmentShape(index, feedbackOptions.size, isSelected)
+                        val bgColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            label = "feedback_type_bg"
+                        )
+                        val fgColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            label = "feedback_type_fg"
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(segShape)
+                                .clickable { feedbackType = type },
+                            shape = segShape,
+                            color = bgColor
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (type == FeedbackType.BUG) Icons.Default.BugReport else Icons.Default.Lightbulb,
+                                    contentDescription = null,
+                                    tint = fgColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = fgColor
+                                )
+                            }
+                        }
+                    }
                 }
+
+                val feedbackFieldColors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                )
 
                 // Subject / Title input
                 OutlinedTextField(
@@ -1936,7 +2034,8 @@ fun MainScreen(
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = feedbackFieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1953,16 +2052,21 @@ fun MainScreen(
                     },
                     minLines = 4,
                     maxLines = 7,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = feedbackFieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 // Attachment Section (optional)
                 if (attachmentUri == null) {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = { filePickerLauncher.launch("*/*") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     ) {
                         Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1971,7 +2075,7 @@ fun MainScreen(
                 } else {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer
                     ) {
                         Row(
@@ -2009,15 +2113,17 @@ fun MainScreen(
                     }
                 }
 
-                // Buttons: Cancel & Send Email
+                // Buttons: Cancel & Send
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = { showFeedbackSheet = false },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         Text("Cancel")
                     }
@@ -2105,12 +2211,14 @@ fun MainScreen(
                             showFeedbackSheet = false
                         },
                         enabled = feedbackDescription.isNotBlank(),
-                        modifier = Modifier.weight(1.5f),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier
+                            .weight(1.5f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(16.dp)
                     ) {
                         Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Send Email")
+                        Text("Send")
                     }
                 }
             }
@@ -2751,7 +2859,7 @@ fun DimensionsPage(
                         )
                     }
 
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                    SettingsCardItem(position = GroupPosition.BOTTOM) {
                         SliderSettingItem(
                             label = "Expanded Card Scale",
                             value = settings.expandedScale,
@@ -2759,17 +2867,6 @@ fun DimensionsPage(
                             valueRange = 0.8f..1.3f,
                             steps = 5,
                             onValueChange = { onUpdateSettings { s -> s.copy(expandedScale = (it * 10).roundToInt() / 10f) } }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.BOTTOM) {
-                        SliderSettingItem(
-                            label = "Animation Speed",
-                            value = settings.animationSpeed,
-                            unit = "x",
-                            valueRange = 0.5f..2.0f,
-                            steps = 14,
-                            onValueChange = { onUpdateSettings { s -> s.copy(animationSpeed = (it * 10).roundToInt() / 10f) } }
                         )
                     }
                 }
@@ -2807,36 +2904,25 @@ fun CutoutPositionSelectorCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                CutoutPositionOptionButton(
-                    label = "Center",
-                    mode = CutoutModeOption.CENTER,
-                    isSelected = selectedMode == CutoutModeOption.CENTER,
-                    onClick = { onSelectMode(CutoutModeOption.CENTER) },
-                    modifier = Modifier.weight(1f)
+                val modes = listOf(
+                    CutoutModeOption.CENTER to "Center",
+                    CutoutModeOption.LEFT to "Left",
+                    CutoutModeOption.RIGHT to "Right",
+                    CutoutModeOption.TEARDROP to "Tear-drop"
                 )
-                CutoutPositionOptionButton(
-                    label = "Left",
-                    mode = CutoutModeOption.LEFT,
-                    isSelected = selectedMode == CutoutModeOption.LEFT,
-                    onClick = { onSelectMode(CutoutModeOption.LEFT) },
-                    modifier = Modifier.weight(1f)
-                )
-                CutoutPositionOptionButton(
-                    label = "Right",
-                    mode = CutoutModeOption.RIGHT,
-                    isSelected = selectedMode == CutoutModeOption.RIGHT,
-                    onClick = { onSelectMode(CutoutModeOption.RIGHT) },
-                    modifier = Modifier.weight(1f)
-                )
-                CutoutPositionOptionButton(
-                    label = "Tear-drop",
-                    mode = CutoutModeOption.TEARDROP,
-                    isSelected = selectedMode == CutoutModeOption.TEARDROP,
-                    onClick = { onSelectMode(CutoutModeOption.TEARDROP) },
-                    modifier = Modifier.weight(1f)
-                )
+                modes.forEachIndexed { index, (mode, label) ->
+                    val isSelected = selectedMode == mode
+                    CutoutPositionOptionButton(
+                        label = label,
+                        mode = mode,
+                        isSelected = isSelected,
+                        shape = getHorizontalSegmentShape(index, modes.size, isSelected),
+                        onClick = { onSelectMode(mode) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -2847,46 +2933,45 @@ private fun CutoutPositionOptionButton(
     label: String,
     mode: CutoutModeOption,
     isSelected: Boolean,
+    shape: androidx.compose.ui.graphics.Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.42f)
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         },
         label = "cutoutBtnBg"
     )
     val contentColor by animateColorAsState(
         targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.onPrimary
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
         label = "cutoutBtnContent"
     )
     val bezelStrokeColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     }
     val cutoutDotColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
     }
 
     Surface(
         onClick = onClick,
-        modifier = modifier.height(92.dp),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .height(92.dp)
+            .clip(shape),
+        shape = shape,
         color = containerColor,
-        border = if (isSelected) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
-        } else {
-            null
-        }
+        border = null
     ) {
         Column(
             modifier = Modifier
@@ -3070,7 +3155,7 @@ fun AppearancePage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Appearance & Feedback", fontWeight = FontWeight.Bold) },
+                title = { Text("Visuals", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -3288,7 +3373,7 @@ fun AppearancePage(
                                     )
                                 },
                                 trailingContent = {
-                                    Switch(
+                                    CleanSwitch(
                                         checked = settings.showOutline,
                                         onCheckedChange = { show ->
                                             onUpdateSettings { it.copy(showOutline = show) }
@@ -3326,7 +3411,7 @@ fun AppearancePage(
                                 Icon(Icons.Default.RoundedCorner, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.bubbleEffectEnabled,
                                     onCheckedChange = { enabled ->
                                         onUpdateSettings { it.copy(bubbleEffectEnabled = enabled) }
@@ -3344,7 +3429,7 @@ fun AppearancePage(
                                 Icon(Icons.Default.RoundedCorner, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.liquidTouchEffect,
                                     onCheckedChange = { enabled ->
                                         onUpdateSettings { it.copy(liquidTouchEffect = enabled) }
@@ -3362,7 +3447,7 @@ fun AppearancePage(
                                 Icon(Icons.Default.Widgets, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.showDualActivityInCompact,
                                     onCheckedChange = { showDual ->
                                         onUpdateSettings { it.copy(showDualActivityInCompact = showDual) }
@@ -3380,7 +3465,7 @@ fun AppearancePage(
                                 Icon(Icons.Default.FitScreen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.alwaysShowPill,
                                     onCheckedChange = { alwaysShow ->
                                         onUpdateSettings { it.copy(alwaysShowPill = alwaysShow) }
@@ -3500,7 +3585,7 @@ fun GeneralPage(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("General", fontWeight = FontWeight.Bold) },
+                title = { Text("Behaviour", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -3551,7 +3636,7 @@ fun GeneralPage(
                                 Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.hideOnLockScreen,
                                     onCheckedChange = { hide ->
                                         onUpdateSettings { it.copy(hideOnLockScreen = hide) }
@@ -3569,7 +3654,7 @@ fun GeneralPage(
                                 Icon(Icons.Default.ScreenRotation, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.showInLandscape,
                                     onCheckedChange = { inLandscape ->
                                         onUpdateSettings { it.copy(showInLandscape = inLandscape) }
@@ -3587,7 +3672,7 @@ fun GeneralPage(
                                 Icon(Icons.Default.TouchApp, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.swapActivitiesOnSwipe,
                                     onCheckedChange = { swapEnabled ->
                                         onUpdateSettings { it.copy(swapActivitiesOnSwipe = swapEnabled) }
@@ -3613,7 +3698,7 @@ fun GeneralPage(
                             Icon(Icons.Default.Vibration, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         },
                         trailingContent = {
-                            Switch(
+                            CleanSwitch(
                                 checked = settings.hapticsEnabled,
                                 onCheckedChange = { haptics ->
                                         onUpdateSettings { it.copy(hapticsEnabled = haptics) }
@@ -3642,7 +3727,7 @@ fun GeneralPage(
                                 Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.autoDismissNotifications,
                                     onCheckedChange = { autoDismiss ->
                                         onUpdateSettings { it.copy(autoDismissNotifications = autoDismiss) }
@@ -3700,7 +3785,7 @@ fun GeneralPage(
                                 Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.dismissMediaOnPause,
                                     onCheckedChange = { dismiss ->
                                         onUpdateSettings { it.copy(dismissMediaOnPause = dismiss) }
@@ -3900,6 +3985,13 @@ fun AnimationCurveEditor(
                 valueRange = 150f..700f,
                 onValueChange = { k -> setCurve(damping, k.roundToInt().toFloat()) }
             )
+            SliderSettingItemPct(
+                label = "Animation Speed",
+                valueText = "${((settings.animationSpeed * 10).roundToInt() / 10f)}x",
+                value = settings.animationSpeed,
+                valueRange = 0.5f..2.0f,
+                onValueChange = { onUpdateSettings { s -> s.copy(animationSpeed = (it * 10).roundToInt() / 10f) } }
+            )
         }
     }
 }
@@ -4041,7 +4133,32 @@ fun MediaPlayerCustomizationPage(
                         .clip(previewShape)
                         .background(cardBg)
                 ) {
-                    if (settings.blurredAlbumArtBackground && mediaArt != null) {
+                    if (settings.fullCoverAlbumArtBackground && mediaArt != null) {
+                        Image(
+                            bitmap = mediaArt.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    alpha = 0.85f
+                                }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to Color.Black.copy(alpha = 0.90f),
+                                            0.40f to Color.Black.copy(alpha = 0.64f),
+                                            0.78f to Color.Black.copy(alpha = 0.46f),
+                                            1.0f to Color.Black.copy(alpha = 0.58f)
+                                        )
+                                    )
+                                )
+                        )
+                    } else if (settings.blurredAlbumArtBackground && mediaArt != null) {
                         Image(
                             bitmap = (blurredMediaArt ?: mediaArt).asImageBitmap(),
                             contentDescription = null,
@@ -4084,7 +4201,9 @@ fun MediaPlayerCustomizationPage(
                             showMediaLyrics = settings.showMediaLyrics,
                             designLanguage = settings.designLanguage,
                             mediaControlAlignment = settings.mediaControlAlignment,
-                            mediaLayersOrder = settings.mediaLayersOrder
+                            mediaLayersOrder = settings.mediaLayersOrder,
+                            mediaControlsScale = settings.mediaControlsScale,
+                            mediaLyricsScale = settings.mediaLyricsScale
                         )
                     }
                 }
@@ -4254,7 +4373,7 @@ fun MediaPlayerCustomizationPage(
                                 Icon(Icons.Default.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.mediaWaveAnimation,
                                     onCheckedChange = { enabled ->
                                         onUpdateSettings { it.copy(mediaWaveAnimation = enabled) }
@@ -4272,7 +4391,7 @@ fun MediaPlayerCustomizationPage(
                                 Icon(Icons.Default.LinearScale, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.wavyProgressBar,
                                     onCheckedChange = { enabled ->
                                         onUpdateSettings { it.copy(wavyProgressBar = enabled) }
@@ -4290,7 +4409,7 @@ fun MediaPlayerCustomizationPage(
                                 Icon(Icons.Default.Album, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.spinningAlbumArt,
                                     onCheckedChange = { enabled ->
                                         onUpdateSettings { it.copy(spinningAlbumArt = enabled) }
@@ -4308,7 +4427,7 @@ fun MediaPlayerCustomizationPage(
                                 Icon(Icons.Default.Subtitles, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.showMediaLyrics,
                                     onCheckedChange = { enabled ->
                                         onUpdateSettings { it.copy(showMediaLyrics = enabled) }
@@ -4326,10 +4445,38 @@ fun MediaPlayerCustomizationPage(
                                 Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.blurredAlbumArtBackground,
                                     onCheckedChange = { blurred ->
-                                        onUpdateSettings { it.copy(blurredAlbumArtBackground = blurred) }
+                                        onUpdateSettings {
+                                            it.copy(
+                                                blurredAlbumArtBackground = blurred,
+                                                fullCoverAlbumArtBackground = if (blurred) false else it.fullCoverAlbumArtBackground
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.fullCoverAlbumArtBackground) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Full Cover Background", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                Icon(Icons.Default.Image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.fullCoverAlbumArtBackground,
+                                    onCheckedChange = { fullCover ->
+                                        onUpdateSettings {
+                                            it.copy(
+                                                fullCoverAlbumArtBackground = fullCover,
+                                                blurredAlbumArtBackground = if (fullCover) false else it.blurredAlbumArtBackground
+                                            )
+                                        }
                                     }
                                 )
                             }
@@ -4344,12 +4491,50 @@ fun MediaPlayerCustomizationPage(
                                 Icon(Icons.Default.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.mediaBlurEqualizer,
                                     onCheckedChange = { enabled ->
                                         onUpdateSettings { it.copy(mediaBlurEqualizer = enabled) }
                                     }
                                 )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // SECTION 5: SIZING
+            item {
+                SectionHeader(title = "Sizing")
+            }
+
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    SettingsCardItem(position = GroupPosition.TOP) {
+                        SliderSettingItem(
+                            label = "Control Buttons Size",
+                            value = settings.mediaControlsScale,
+                            unit = "x",
+                            valueRange = 0.7f..1.4f,
+                            steps = 6,
+                            onValueChange = {
+                                onUpdateSettings { s -> s.copy(mediaControlsScale = (it * 10).roundToInt() / 10f) }
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.BOTTOM) {
+                        SliderSettingItem(
+                            label = "Lyrics Size",
+                            value = settings.mediaLyricsScale,
+                            unit = "x",
+                            valueRange = 0.7f..1.4f,
+                            steps = 6,
+                            onValueChange = {
+                                onUpdateSettings { s -> s.copy(mediaLyricsScale = (it * 10).roundToInt() / 10f) }
                             }
                         )
                     }
@@ -4425,7 +4610,7 @@ fun DroidbarPage(
                             )
                         },
                         trailingContent = {
-                            Switch(
+                            CleanSwitch(
                                 checked = settings.droidbarEnabled,
                                 onCheckedChange = { enabled ->
                                     onUpdateSettings { it.copy(droidbarEnabled = enabled) }
@@ -4523,7 +4708,7 @@ fun DroidbarPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.droidbarShowFlashlight,
                                     onCheckedChange = { checked ->
                                         onUpdateSettings { it.copy(droidbarShowFlashlight = checked) }
@@ -4544,7 +4729,7 @@ fun DroidbarPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.droidbarShowRingMode,
                                     onCheckedChange = { checked ->
                                         onUpdateSettings { it.copy(droidbarShowRingMode = checked) }
@@ -4565,7 +4750,7 @@ fun DroidbarPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.droidbarShowScreenshot,
                                     onCheckedChange = { checked ->
                                         onUpdateSettings { it.copy(droidbarShowScreenshot = checked) }
@@ -4586,7 +4771,7 @@ fun DroidbarPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.droidbarShowWifi,
                                     onCheckedChange = { checked ->
                                         onUpdateSettings { it.copy(droidbarShowWifi = checked) }
@@ -4607,7 +4792,7 @@ fun DroidbarPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.droidbarShowMobileData,
                                     onCheckedChange = { checked ->
                                         onUpdateSettings { it.copy(droidbarShowMobileData = checked) }
@@ -4617,7 +4802,7 @@ fun DroidbarPage(
                         )
                     }
 
-                    SettingsCardItem(position = GroupPosition.BOTTOM) {
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Assistant", fontWeight = FontWeight.SemiBold) },
@@ -4628,10 +4813,157 @@ fun DroidbarPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.droidbarShowAssistant,
                                     onCheckedChange = { checked ->
                                         onUpdateSettings { it.copy(droidbarShowAssistant = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Media playback", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.PlayArrow,
+                                    isChecked = settings.droidbarShowMediaControls
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowMediaControls,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarShowMediaControls = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Screen lock", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.Lock,
+                                    isChecked = settings.droidbarShowScreenLock
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowScreenLock,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarShowScreenLock = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Power menu", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.PowerSettingsNew,
+                                    isChecked = settings.droidbarShowPowerMenu
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowPowerMenu,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarShowPowerMenu = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Auto-rotate", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.ScreenRotation,
+                                    isChecked = settings.droidbarShowAutoRotate
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowAutoRotate,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarShowAutoRotate = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Do Not Disturb", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.DoNotDisturbOn,
+                                    isChecked = settings.droidbarShowDnd
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowDnd,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarShowDnd = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Aeroplane mode", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.AirplanemodeActive,
+                                    isChecked = settings.droidbarShowAirplaneMode
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowAirplaneMode,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarShowAirplaneMode = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.BOTTOM) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Bluetooth", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.Bluetooth,
+                                    isChecked = settings.droidbarShowBluetooth
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowBluetooth,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarShowBluetooth = checked) }
                                     }
                                 )
                             }
@@ -4671,7 +5003,7 @@ fun DroidbarPage(
                                         )
                                     },
                                     trailingContent = {
-                                        Switch(
+                                        CleanSwitch(
                                             checked = isAdded,
                                             onCheckedChange = { checked ->
                                                 tasksRepo.saveShortcut(shortcut.copy(showInDroidbar = checked))
@@ -4695,7 +5027,7 @@ fun DroidbarPage(
 
             // APPEARANCE & FEEDBACK SECTION (NO DESCRIPTIONS)
             item {
-                SectionHeader(title = "Appearance & Feedback", icon = Icons.Default.Palette)
+                SectionHeader(title = "Visuals", icon = Icons.Default.Palette)
             }
 
             item {
@@ -4704,6 +5036,81 @@ fun DroidbarPage(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     SettingsCardItem(position = GroupPosition.TOP) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Element shape",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                val shapes = listOf(
+                                    "CIRCLE" to CircleShape,
+                                    "SQUIRCLE" to M3SquircleShape,
+                                    "CLOVER" to M3CloverShape,
+                                    "COOKIE6" to M3Cookie6Shape,
+                                    "FLOWER" to M3FlowerShape,
+                                    "COOKIE" to M3CookieShape
+                                )
+                                shapes.forEachIndexed { index, (key, previewShape) ->
+                                    val isSelected = settings.droidbarElementShape == key
+                                    val segShape = getHorizontalSegmentShape(index, shapes.size, isSelected)
+                                    val backgroundColor by animateColorAsState(
+                                        targetValue = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                        },
+                                        label = "droidbar_shape_bg"
+                                    )
+                                    val contentColor by animateColorAsState(
+                                        targetValue = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        label = "droidbar_shape_fg"
+                                    )
+
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(segShape)
+                                            .clickable {
+                                                onUpdateSettings { it.copy(droidbarElementShape = key) }
+                                            },
+                                        shape = segShape,
+                                        color = backgroundColor
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(previewShape)
+                                                    .background(contentColor)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
                             label = "Background opacity",
                             value = (settings.droidbarBackgroundOpacity * 100f).roundToInt().toFloat(),
@@ -4711,6 +5118,18 @@ fun DroidbarPage(
                             valueRange = 0f..100f,
                             onValueChange = { pct ->
                                 onUpdateSettings { it.copy(droidbarBackgroundOpacity = (pct / 100f).coerceIn(0f, 1f)) }
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        SliderSettingItem(
+                            label = "Corner radius",
+                            value = settings.droidbarCornerRadiusDp.toFloat(),
+                            unit = "dp",
+                            valueRange = 0f..36f,
+                            onValueChange = { r ->
+                                onUpdateSettings { it.copy(droidbarCornerRadiusDp = r.roundToInt().coerceIn(0, 36)) }
                             }
                         )
                     }
@@ -4739,6 +5158,156 @@ fun DroidbarPage(
                         )
                     }
 
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        val localView = LocalView.current
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Screen edge",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                val edges = listOf("LEFT" to "Left", "RIGHT" to "Right")
+                                edges.forEachIndexed { index, (key, label) ->
+                                    val isSelected = settings.droidbarEdgeSide == key
+                                    val segShape = getHorizontalSegmentShape(index, edges.size, isSelected)
+                                    val bg by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        label = "droidbar_edge_bg"
+                                    )
+                                    val fg by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        label = "droidbar_edge_fg"
+                                    )
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(segShape)
+                                            .clickable { onUpdateSettings { it.copy(droidbarEdgeSide = key) } },
+                                        shape = segShape,
+                                        color = bg
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = fg
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
+                        val localView = LocalView.current
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "Expanded layout",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                val layouts = buildList {
+                                    add("LIST" to "List")
+                                    add("GRID_2" to "2-Col")
+                                    if (settings.droidbarThreeColumnGridEnabled) {
+                                        add("GRID_3" to "3-Col")
+                                    }
+                                    add("HORIZONTAL" to "Row")
+                                }
+                                layouts.forEachIndexed { index, (key, label) ->
+                                    val isSelected = settings.droidbarLayoutMode == key
+                                    val segShape = getHorizontalSegmentShape(index, layouts.size, isSelected)
+                                    val bg by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        label = "droidbar_layout_bg"
+                                    )
+                                    val fg by animateColorAsState(
+                                        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        label = "droidbar_layout_fg"
+                                    )
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(segShape)
+                                            .clickable { onUpdateSettings { it.copy(droidbarLayoutMode = key) } },
+                                        shape = segShape,
+                                        color = bg
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = fg,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.droidbarThreeColumnGridEnabled) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("3-column grid", fontWeight = FontWeight.SemiBold) },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.GridView,
+                                    isChecked = settings.droidbarThreeColumnGridEnabled
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarThreeColumnGridEnabled,
+                                    onCheckedChange = { enabled ->
+                                        onUpdateSettings {
+                                            it.copy(
+                                                droidbarThreeColumnGridEnabled = enabled,
+                                                droidbarLayoutMode = if (!enabled && it.droidbarLayoutMode == "GRID_3") "GRID_2" else it.droidbarLayoutMode
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
                     SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.droidbarHapticsEnabled) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -4750,7 +5319,7 @@ fun DroidbarPage(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = settings.droidbarHapticsEnabled,
                                     onCheckedChange = { checked ->
                                         onUpdateSettings { it.copy(droidbarHapticsEnabled = checked) }
@@ -4826,7 +5395,7 @@ fun DroidbarAppsConfigPage(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         headlineContent = { Text("Use most used apps", fontWeight = FontWeight.SemiBold) },
                         trailingContent = {
-                            Switch(
+                            CleanSwitch(
                                 checked = settings.droidbarUseMostUsedApps,
                                 onCheckedChange = { checked ->
                                     onUpdateSettings { it.copy(droidbarUseMostUsedApps = checked) }

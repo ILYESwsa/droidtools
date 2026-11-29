@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.droidbubble.app.droidbar.BarAppInfo
+import com.droidbubble.app.theme.CleanSwitch
 import com.droidbubble.app.droidbar.MostUsedAppsHelper
 import com.droidbubble.app.service.BatteryUtils
 import com.droidbubble.app.service.IslandOverlayService
@@ -209,6 +210,100 @@ fun BatteryAndPowerSavingPage(
                                 value = capValue,
                                 icon = Icons.Default.BatteryStd
                             )
+                        }
+                    }
+                }
+
+                // 1B. Charge Limit Alert
+                item {
+                    SectionHeader("Charge Limit Alert")
+                }
+
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        SettingsCardItem(
+                            position = if (batteryConfig.chargeLimitAlertEnabled) GroupPosition.TOP else GroupPosition.SINGLE,
+                            isActive = batteryConfig.chargeLimitAlertEnabled
+                        ) {
+                            NoSubtitleToggleRow(
+                                title = "Battery Charge Limit Alert",
+                                icon = Icons.Default.NotificationsActive,
+                                checked = batteryConfig.chargeLimitAlertEnabled,
+                                onCheckedChange = { enabled ->
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    toolsManager.updateBatteryPowerConfig { it.copy(chargeLimitAlertEnabled = enabled) }
+                                    if (enabled) IslandOverlayService.start(context)
+                                }
+                            )
+                        }
+
+                        if (batteryConfig.chargeLimitAlertEnabled) {
+                            SettingsCardItem(position = GroupPosition.MIDDLE) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    SliderSettingItem(
+                                        label = "Target Charge Level",
+                                        value = batteryConfig.chargeLimitPercent.toFloat(),
+                                        unit = "%",
+                                        valueRange = 50f..100f,
+                                        onValueChange = { v ->
+                                            toolsManager.updateBatteryPowerConfig {
+                                                it.copy(chargeLimitPercent = v.roundToInt().coerceIn(50, 100))
+                                            }
+                                        }
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        val presets = listOf(80, 85, 90, 100)
+                                        presets.forEachIndexed { idx, pct ->
+                                            val isSelected = batteryConfig.chargeLimitPercent == pct
+                                            val segShape = getHorizontalSegmentShape(idx, presets.size, isSelected)
+                                            Surface(
+                                                shape = segShape,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(36.dp)
+                                                    .clip(segShape)
+                                                    .clickable {
+                                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                        toolsManager.updateBatteryPowerConfig { it.copy(chargeLimitPercent = pct) }
+                                                    }
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(
+                                                        text = "$pct%",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            SettingsCardItem(
+                                position = GroupPosition.BOTTOM,
+                                isActive = batteryConfig.chargeLimitSoundEnabled
+                            ) {
+                                NoSubtitleToggleRow(
+                                    title = "Play Alert Chime",
+                                    icon = Icons.Default.VolumeUp,
+                                    checked = batteryConfig.chargeLimitSoundEnabled,
+                                    onCheckedChange = { enabled ->
+                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                        toolsManager.updateBatteryPowerConfig { it.copy(chargeLimitSoundEnabled = enabled) }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -593,7 +688,7 @@ private fun NoSubtitleToggleRow(
             )
         },
         trailingContent = {
-            Switch(
+            CleanSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange
             )
@@ -615,9 +710,14 @@ fun NotificationsSettingsPage(
     val view = LocalView.current
     val toolsManager = remember { SystemToolsManager.getInstance(context) }
     val lightingConfig by toolsManager.notificationLightingConfig.collectAsState()
+    val filterConfig by toolsManager.notificationFilterConfig.collectAsState()
+    val notificationHistory by toolsManager.notificationHistory.collectAsState()
 
     var showAddAppPicker by remember { mutableStateOf(false) }
     var editingAppRule by remember { mutableStateOf<PerAppLightingConfig?>(null) }
+    var newKeywordInput by remember { mutableStateOf("") }
+    var showFullHistorySheet by remember { mutableStateOf(false) }
+    var historySearchQuery by remember { mutableStateOf("") }
 
     val allAppsMap = remember { mutableStateMapOf<String, BarAppInfo>() }
     LaunchedEffect(lightingConfig.perAppConfigs) {
@@ -631,6 +731,7 @@ fun NotificationsSettingsPage(
 
     BackHandler {
         when {
+            showFullHistorySheet -> showFullHistorySheet = false
             editingAppRule != null -> editingAppRule = null
             showAddAppPicker -> showAddAppPicker = false
             else -> onBack()
@@ -1214,7 +1315,285 @@ fun NotificationsSettingsPage(
                     }
                 }
             }
+
+            // 7. Spam Keyword Filter
+            item {
+                SectionHeader("Spam Keyword Filter")
+            }
+
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    SettingsCardItem(
+                        position = if (filterConfig.keywordFilterEnabled) GroupPosition.TOP else GroupPosition.SINGLE,
+                        isActive = filterConfig.keywordFilterEnabled
+                    ) {
+                        NoSubtitleToggleRow(
+                            title = "Auto-Dismiss Spam by Keyword",
+                            icon = Icons.Default.FilterAlt,
+                            checked = filterConfig.keywordFilterEnabled,
+                            onCheckedChange = { enabled ->
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                toolsManager.updateNotificationFilterConfig { it.copy(keywordFilterEnabled = enabled) }
+                            }
+                        )
+                    }
+
+                    if (filterConfig.keywordFilterEnabled) {
+                        SettingsCardItem(position = GroupPosition.BOTTOM) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = newKeywordInput,
+                                        onValueChange = { newKeywordInput = it },
+                                        placeholder = { Text("Add keyword (e.g. promo, sale)") },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(
+                                        onClick = {
+                                            if (newKeywordInput.isNotBlank()) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                toolsManager.addSpamKeyword(newKeywordInput)
+                                                newKeywordInput = ""
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Text("Add", fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+
+                                if (filterConfig.keywords.isEmpty()) {
+                                    Text(
+                                        text = "No keywords added yet.",
+                                        fontSize = 12.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        filterConfig.keywords.forEach { kw ->
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                modifier = Modifier.clickable {
+                                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                    toolsManager.removeSpamKeyword(kw)
+                                                }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = kw,
+                                                        fontSize = 12.5.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "Remove $kw",
+                                                        modifier = Modifier.size(14.dp),
+                                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 8. Notification History
+            item {
+                SectionHeader(
+                    title = "Notification History",
+                    actionLabel = if (notificationHistory.isNotEmpty()) "Clear" else null,
+                    actionIcon = if (notificationHistory.isNotEmpty()) Icons.Default.DeleteOutline else null,
+                    onActionClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        toolsManager.clearNotificationHistory()
+                    }
+                )
+            }
+
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    SettingsCardItem(
+                        position = if (filterConfig.historyEnabled) GroupPosition.TOP else GroupPosition.SINGLE,
+                        isActive = filterConfig.historyEnabled
+                    ) {
+                        NoSubtitleToggleRow(
+                            title = "Record Notification History",
+                            icon = Icons.Default.History,
+                            checked = filterConfig.historyEnabled,
+                            onCheckedChange = { enabled ->
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                toolsManager.updateNotificationFilterConfig { it.copy(historyEnabled = enabled) }
+                            }
+                        )
+                    }
+
+                    if (filterConfig.historyEnabled) {
+                        val previewItems = notificationHistory.take(5)
+                        if (previewItems.isEmpty()) {
+                            SettingsCardItem(position = GroupPosition.BOTTOM) {
+                                ListItem(
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    headlineContent = {
+                                        Text(
+                                            text = "No recorded notifications yet",
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 13.5.sp
+                                        )
+                                    }
+                                )
+                            }
+                        } else {
+                            previewItems.forEachIndexed { idx, entry ->
+                                val pos = if (idx == previewItems.lastIndex && notificationHistory.size <= 5) {
+                                    GroupPosition.BOTTOM
+                                } else {
+                                    GroupPosition.MIDDLE
+                                }
+                                SettingsCardItem(position = pos) {
+                                    NotificationHistoryRow(entry = entry)
+                                }
+                            }
+
+                            SettingsCardItem(position = GroupPosition.BOTTOM) {
+                                ListItem(
+                                    modifier = Modifier.clickable { showFullHistorySheet = true },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    headlineContent = {
+                                        Text(
+                                            text = "Search & View All (${notificationHistory.size})",
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    },
+                                    leadingContent = {
+                                        CookieIconBox(
+                                            icon = Icons.Default.Search,
+                                            isChecked = true
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Icon(
+                                            imageVector = Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
+        }
+    }
+
+    if (showFullHistorySheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val filteredHistory = remember(notificationHistory, historySearchQuery) {
+            val q = historySearchQuery.trim().lowercase()
+            if (q.isEmpty()) notificationHistory
+            else notificationHistory.filter {
+                it.appName.lowercase().contains(q) ||
+                    it.title.lowercase().contains(q) ||
+                    it.text.lowercase().contains(q)
+            }
+        }
+        ModalBottomSheet(
+            onDismissRequest = { showFullHistorySheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.background,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Notification History",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    )
+                    if (notificationHistory.isNotEmpty()) {
+                        TextButton(onClick = { toolsManager.clearNotificationHistory() }) {
+                            Text("Clear All")
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = historySearchQuery,
+                    onValueChange = { historySearchQuery = it },
+                    placeholder = { Text("Search app, title, or message...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    items(filteredHistory.size) { idx ->
+                        val entry = filteredHistory[idx]
+                        val pos = when {
+                            filteredHistory.size == 1 -> GroupPosition.SINGLE
+                            idx == 0 -> GroupPosition.TOP
+                            idx == filteredHistory.lastIndex -> GroupPosition.BOTTOM
+                            else -> GroupPosition.MIDDLE
+                        }
+                        SettingsCardItem(position = pos) {
+                            NotificationHistoryRow(
+                                entry = entry,
+                                onDelete = { toolsManager.deleteNotificationHistoryItem(entry.id) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1410,4 +1789,78 @@ private fun getStyleIcon(style: NotificationLightingStyle): ImageVector {
         NotificationLightingStyle.HORIZON_RIPPLE -> Icons.Default.SurroundSound
         NotificationLightingStyle.LASER_SCAN -> Icons.Default.DocumentScanner
     }
+}
+
+@Composable
+private fun NotificationHistoryRow(
+    entry: NotificationHistoryEntry,
+    onDelete: (() -> Unit)? = null
+) {
+    val timeText = remember(entry.timestampMs) {
+        android.text.format.DateFormat.format("HH:mm", entry.timestampMs).toString()
+    }
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        headlineContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = entry.title.ifBlank { entry.appName },
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (entry.autoDismissed) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Text(
+                            text = "Filtered",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        },
+        supportingContent = {
+            val body = entry.text.ifBlank { entry.appName }
+            Text(
+                text = "${entry.appName} • $body",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailingContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = timeText,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (onDelete != null) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Delete entry",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    )
 }

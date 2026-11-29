@@ -198,6 +198,24 @@ sealed class TaskAction {
         val isMilliseconds: Boolean = false
     ) : TaskAction()
 
+    data class RunShortcut(
+        val shortcutId: String = "",
+        val shortcutName: String = ""
+    ) : TaskAction()
+
+    object StopShortcut : TaskAction()
+
+    data class Vibrate(
+        val durationMs: Int = 200,
+        val intensity: Int = 180
+    ) : TaskAction()
+
+    data class OpenLink(
+        val url: String = "https://"
+    ) : TaskAction()
+
+    object LockDevice : TaskAction()
+
     fun getDisplayName(): String {
         return when (this) {
             is OpenApp -> "Open $appLabel"
@@ -255,6 +273,11 @@ sealed class TaskAction {
             is LiveProgressNotification -> "Live Progress Notification ($currentValue / $maxValue)"
             is RemoveNotification -> if (removeAll || targetTagOrTitle.isBlank()) "Remove all task & active notifications" else "Remove notification ($targetTagOrTitle)"
             is WaitBlock -> "Wait $durationValue ${if (isMilliseconds) "ms" else "s"}"
+            is RunShortcut -> if (shortcutName.isNotBlank()) "Run $shortcutName" else "Run another shortcut"
+            is StopShortcut -> "Stop shortcut"
+            is Vibrate -> "Vibrate (${durationMs}ms)"
+            is OpenLink -> if (url.isNotBlank() && url != "https://") "Open $url" else "Open link"
+            is LockDevice -> "Lock device"
         }
     }
 
@@ -290,6 +313,11 @@ sealed class TaskAction {
             is LiveProgressNotification -> Icons.Default.LinearScale
             is RemoveNotification -> Icons.Default.NotificationsOff
             is WaitBlock -> Icons.Default.HourglassBottom
+            is RunShortcut -> Icons.Default.PlayCircleOutline
+            is StopShortcut -> Icons.Default.StopCircle
+            is Vibrate -> Icons.Default.Vibration
+            is OpenLink -> Icons.Default.Language
+            is LockDevice -> Icons.Default.Lock
         }
     }
 }

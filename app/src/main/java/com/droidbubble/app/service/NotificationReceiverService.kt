@@ -1268,8 +1268,10 @@ class NotificationReceiverService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
         if (sbn == null) return
-        val lightingCfg = com.droidbubble.app.tools.SystemToolsManager.getInstance(this).notificationLightingConfig.value
-        if (!currentSettings.showNotifications && !currentSettings.showLiveProgress && !currentSettings.showScreenRecording && !currentSettings.showCalls && !currentSettings.showTimer && !lightingCfg.enabled) return
+        val toolsManager = com.droidbubble.app.tools.SystemToolsManager.getInstance(this)
+        val lightingCfg = toolsManager.notificationLightingConfig.value
+        val filterCfg = toolsManager.notificationFilterConfig.value
+        if (!currentSettings.showNotifications && !currentSettings.showLiveProgress && !currentSettings.showScreenRecording && !currentSettings.showCalls && !currentSettings.showTimer && !lightingCfg.enabled && !filterCfg.historyEnabled && !filterCfg.keywordFilterEnabled) return
 
         val packageName = sbn.packageName
         if (packageName == this.packageName) return // Ignore self
@@ -1367,7 +1369,7 @@ class NotificationReceiverService : NotificationListenerService() {
         if (hasProgress) {
             if (!currentSettings.showLiveProgress) return
         } else {
-            if (!currentSettings.showNotifications && !lightingCfg.enabled) return
+            if (!currentSettings.showNotifications && !lightingCfg.enabled && !filterCfg.historyEnabled && !filterCfg.keywordFilterEnabled) return
         }
 
         // Skip ongoing notifications UNLESS they report live progress (e.g. downloads, navigation)
@@ -1387,6 +1389,31 @@ class NotificationReceiverService : NotificationListenerService() {
             pm.getApplicationLabel(appInfo).toString()
         } catch (e: Exception) {
             packageName
+        }
+
+        if (!hasProgress) {
+            val isSpam = filterCfg.keywordFilterEnabled && toolsManager.matchesSpamKeyword(title, text, appName)
+            if (isSpam) {
+                runCatching { cancelNotification(sbn.key) }
+                if (filterCfg.historyEnabled) {
+                    toolsManager.recordNotificationHistory(
+                        packageName = packageName,
+                        appName = appName,
+                        title = title.orEmpty(),
+                        text = text.orEmpty(),
+                        autoDismissed = true
+                    )
+                }
+                return
+            } else if (filterCfg.historyEnabled) {
+                toolsManager.recordNotificationHistory(
+                    packageName = packageName,
+                    appName = appName,
+                    title = title.orEmpty(),
+                    text = text.orEmpty(),
+                    autoDismissed = false
+                )
+            }
         }
 
         val iconBitmap = extractNotificationBitmap(notification, packageName)

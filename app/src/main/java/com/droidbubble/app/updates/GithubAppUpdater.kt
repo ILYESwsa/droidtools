@@ -54,6 +54,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.droidbubble.app.MainActivity
 import com.droidbubble.app.R
 import com.droidbubble.app.droidbar.BarAppInfo
+import com.droidbubble.app.theme.CleanSwitch
 import com.droidbubble.app.droidbar.MostUsedAppsHelper
 import com.droidbubble.app.ui.main.AppPickerDialog
 import com.droidbubble.app.ui.main.CookieIconBox
@@ -1313,7 +1314,7 @@ fun GithubUpdatesTabContent(
                             )
                         },
                         trailingContent = {
-                            Switch(
+                            CleanSwitch(
                                 checked = notifyReleases,
                                 onCheckedChange = { notifyReleases = it }
                             )
@@ -1487,7 +1488,7 @@ fun GithubUpdatesTabContent(
                                 )
                             },
                             trailingContent = {
-                                Switch(
+                                CleanSwitch(
                                     checked = currentApp.notifyNewReleases,
                                     onCheckedChange = { enabled ->
                                         val updated = currentApp.copy(notifyNewReleases = enabled)

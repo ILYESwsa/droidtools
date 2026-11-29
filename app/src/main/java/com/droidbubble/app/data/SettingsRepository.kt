@@ -56,6 +56,7 @@ class SettingsRepository(private val context: Context) {
         val ALWAYS_SHOW_PILL = booleanPreferencesKey("always_show_pill")
         val SHOW_DUAL_ACTIVITY_IN_COMPACT = booleanPreferencesKey("show_dual_activity_in_compact")
         val SHOW_FPS = booleanPreferencesKey("show_fps")
+        val SHOW_RAM = booleanPreferencesKey("show_ram")
         val SHOW_WEATHER = booleanPreferencesKey("show_weather")
         val SHOW_NETWORK_SPEED = booleanPreferencesKey("show_network_speed")
         val SHOW_ALARM = booleanPreferencesKey("show_alarm")
@@ -68,6 +69,7 @@ class SettingsRepository(private val context: Context) {
         val FONT_KEY = stringPreferencesKey("font_key")
         val SWAP_ACTIVITIES_ON_SWIPE = booleanPreferencesKey("swap_activities_on_swipe")
         val BLURRED_ALBUM_ART_BACKGROUND = booleanPreferencesKey("blurred_album_art_background")
+        val FULL_COVER_ALBUM_ART_BACKGROUND = booleanPreferencesKey("full_cover_album_art_background")
         val MEDIA_BLUR_EQUALIZER = booleanPreferencesKey("media_blur_equalizer")
         val DESIGN_LANGUAGE = stringPreferencesKey("design_language")
         val GLASS_ENABLED = booleanPreferencesKey("glass_enabled")
@@ -86,6 +88,8 @@ class SettingsRepository(private val context: Context) {
         val FEATURE_PRIORITIES = stringPreferencesKey("feature_priorities")
         val MEDIA_CONTROL_ALIGNMENT = stringPreferencesKey("media_control_alignment")
         val MEDIA_LAYERS_ORDER = stringPreferencesKey("media_layers_order")
+        val MEDIA_CONTROLS_SCALE = floatPreferencesKey("media_controls_scale")
+        val MEDIA_LYRICS_SCALE = floatPreferencesKey("media_lyrics_scale")
         val DROIDBAR_ENABLED = booleanPreferencesKey("droidbar_enabled")
         val DROIDBAR_SHOW_FLASHLIGHT = booleanPreferencesKey("droidbar_show_flashlight")
         val DROIDBAR_SHOW_RING_MODE = booleanPreferencesKey("droidbar_show_ring_mode")
@@ -97,9 +101,21 @@ class SettingsRepository(private val context: Context) {
         val DROIDBAR_CUSTOM_APPS = stringPreferencesKey("droidbar_custom_apps")
         val DROIDBAR_SHORTCUT_IDS = stringPreferencesKey("droidbar_shortcut_ids")
         val DROIDBAR_BACKGROUND_OPACITY = floatPreferencesKey("droidbar_background_opacity")
+        val DROIDBAR_CORNER_RADIUS_DP = intPreferencesKey("droidbar_corner_radius_dp")
         val DROIDBAR_MAX_HEIGHT_DP = intPreferencesKey("droidbar_max_height_dp")
         val DROIDBAR_Y_OFFSET_DP = intPreferencesKey("droidbar_y_offset_dp")
         val DROIDBAR_HAPTICS_ENABLED = booleanPreferencesKey("droidbar_haptics_enabled")
+        val DROIDBAR_ELEMENT_SHAPE = stringPreferencesKey("droidbar_element_shape")
+        val DROIDBAR_SHOW_MEDIA_CONTROLS = booleanPreferencesKey("droidbar_show_media_controls")
+        val DROIDBAR_SHOW_SCREEN_LOCK = booleanPreferencesKey("droidbar_show_screen_lock")
+        val DROIDBAR_SHOW_POWER_MENU = booleanPreferencesKey("droidbar_show_power_menu")
+        val DROIDBAR_SHOW_AUTO_ROTATE = booleanPreferencesKey("droidbar_show_auto_rotate")
+        val DROIDBAR_SHOW_DND = booleanPreferencesKey("droidbar_show_dnd")
+        val DROIDBAR_SHOW_AIRPLANE_MODE = booleanPreferencesKey("droidbar_show_airplane_mode")
+        val DROIDBAR_SHOW_BLUETOOTH = booleanPreferencesKey("droidbar_show_bluetooth")
+        val DROIDBAR_EDGE_SIDE = stringPreferencesKey("droidbar_edge_side")
+        val DROIDBAR_LAYOUT_MODE = stringPreferencesKey("droidbar_layout_mode")
+        val DROIDBAR_THREE_COLUMN_GRID_ENABLED = booleanPreferencesKey("droidbar_three_column_grid_enabled")
     }
 
     val settingsFlow: Flow<IslandSettings> = context.dataStore.data.map { preferences ->
@@ -147,6 +163,7 @@ class SettingsRepository(private val context: Context) {
             alwaysShowPill = preferences[PreferencesKeys.ALWAYS_SHOW_PILL] ?: false,
             showDualActivityInCompact = preferences[PreferencesKeys.SHOW_DUAL_ACTIVITY_IN_COMPACT] ?: true,
             showFps = preferences[PreferencesKeys.SHOW_FPS] ?: false,
+            showRam = preferences[PreferencesKeys.SHOW_RAM] ?: false,
             showWeather = preferences[PreferencesKeys.SHOW_WEATHER] ?: false,
             showNetworkSpeed = preferences[PreferencesKeys.SHOW_NETWORK_SPEED] ?: false,
             showAlarm = preferences[PreferencesKeys.SHOW_ALARM] ?: true,
@@ -159,6 +176,7 @@ class SettingsRepository(private val context: Context) {
             fontKey = preferences[PreferencesKeys.FONT_KEY] ?: "DEFAULT",
             swapActivitiesOnSwipe = preferences[PreferencesKeys.SWAP_ACTIVITIES_ON_SWIPE] ?: true,
             blurredAlbumArtBackground = preferences[PreferencesKeys.BLURRED_ALBUM_ART_BACKGROUND] ?: false,
+            fullCoverAlbumArtBackground = preferences[PreferencesKeys.FULL_COVER_ALBUM_ART_BACKGROUND] ?: false,
             mediaBlurEqualizer = preferences[PreferencesKeys.MEDIA_BLUR_EQUALIZER] ?: false,
             designLanguage = preferences[PreferencesKeys.DESIGN_LANGUAGE]?.let {
                 try { com.droidbubble.app.model.DesignLanguage.valueOf(it) } catch (_: Exception) { null }
@@ -193,6 +211,8 @@ class SettingsRepository(private val context: Context) {
                     val set = list.toSet()
                     list.filter { it in DEFAULT_MEDIA_LAYERS } + DEFAULT_MEDIA_LAYERS.filter { it !in set }
                 } ?: DEFAULT_MEDIA_LAYERS,
+            mediaControlsScale = preferences[PreferencesKeys.MEDIA_CONTROLS_SCALE] ?: 1.0f,
+            mediaLyricsScale = preferences[PreferencesKeys.MEDIA_LYRICS_SCALE] ?: 1.0f,
             droidbarEnabled = preferences[PreferencesKeys.DROIDBAR_ENABLED] ?: false,
             droidbarShowFlashlight = preferences[PreferencesKeys.DROIDBAR_SHOW_FLASHLIGHT] ?: true,
             droidbarShowRingMode = preferences[PreferencesKeys.DROIDBAR_SHOW_RING_MODE] ?: true,
@@ -210,9 +230,21 @@ class SettingsRepository(private val context: Context) {
                 ?.map { it.trim() }
                 ?.filter { it.isNotBlank() } ?: emptyList(),
             droidbarBackgroundOpacity = preferences[PreferencesKeys.DROIDBAR_BACKGROUND_OPACITY] ?: 1.0f,
+            droidbarCornerRadiusDp = (preferences[PreferencesKeys.DROIDBAR_CORNER_RADIUS_DP] ?: 26).coerceIn(0, 36),
             droidbarMaxHeightDp = preferences[PreferencesKeys.DROIDBAR_MAX_HEIGHT_DP] ?: 600,
             droidbarYOffsetDp = preferences[PreferencesKeys.DROIDBAR_Y_OFFSET_DP] ?: 0,
-            droidbarHapticsEnabled = preferences[PreferencesKeys.DROIDBAR_HAPTICS_ENABLED] ?: true
+            droidbarHapticsEnabled = preferences[PreferencesKeys.DROIDBAR_HAPTICS_ENABLED] ?: true,
+            droidbarElementShape = preferences[PreferencesKeys.DROIDBAR_ELEMENT_SHAPE] ?: "COOKIE",
+            droidbarShowMediaControls = preferences[PreferencesKeys.DROIDBAR_SHOW_MEDIA_CONTROLS] ?: false,
+            droidbarShowScreenLock = preferences[PreferencesKeys.DROIDBAR_SHOW_SCREEN_LOCK] ?: false,
+            droidbarShowPowerMenu = preferences[PreferencesKeys.DROIDBAR_SHOW_POWER_MENU] ?: false,
+            droidbarShowAutoRotate = preferences[PreferencesKeys.DROIDBAR_SHOW_AUTO_ROTATE] ?: false,
+            droidbarShowDnd = preferences[PreferencesKeys.DROIDBAR_SHOW_DND] ?: false,
+            droidbarShowAirplaneMode = preferences[PreferencesKeys.DROIDBAR_SHOW_AIRPLANE_MODE] ?: false,
+            droidbarShowBluetooth = preferences[PreferencesKeys.DROIDBAR_SHOW_BLUETOOTH] ?: false,
+            droidbarEdgeSide = preferences[PreferencesKeys.DROIDBAR_EDGE_SIDE] ?: "RIGHT",
+            droidbarLayoutMode = preferences[PreferencesKeys.DROIDBAR_LAYOUT_MODE] ?: "LIST",
+            droidbarThreeColumnGridEnabled = preferences[PreferencesKeys.DROIDBAR_THREE_COLUMN_GRID_ENABLED] ?: false
         )
     }
 
@@ -262,6 +294,7 @@ class SettingsRepository(private val context: Context) {
                 alwaysShowPill = preferences[PreferencesKeys.ALWAYS_SHOW_PILL] ?: false,
                 showDualActivityInCompact = preferences[PreferencesKeys.SHOW_DUAL_ACTIVITY_IN_COMPACT] ?: true,
                 showFps = preferences[PreferencesKeys.SHOW_FPS] ?: false,
+                showRam = preferences[PreferencesKeys.SHOW_RAM] ?: false,
                 showWeather = preferences[PreferencesKeys.SHOW_WEATHER] ?: false,
                 showNetworkSpeed = preferences[PreferencesKeys.SHOW_NETWORK_SPEED] ?: false,
                     showAlarm = preferences[PreferencesKeys.SHOW_ALARM] ?: true,
@@ -274,6 +307,7 @@ class SettingsRepository(private val context: Context) {
                 fontKey = preferences[PreferencesKeys.FONT_KEY] ?: "DEFAULT",
                 swapActivitiesOnSwipe = preferences[PreferencesKeys.SWAP_ACTIVITIES_ON_SWIPE] ?: true,
             blurredAlbumArtBackground = preferences[PreferencesKeys.BLURRED_ALBUM_ART_BACKGROUND] ?: false,
+            fullCoverAlbumArtBackground = preferences[PreferencesKeys.FULL_COVER_ALBUM_ART_BACKGROUND] ?: false,
             mediaBlurEqualizer = preferences[PreferencesKeys.MEDIA_BLUR_EQUALIZER] ?: false,
             designLanguage = preferences[PreferencesKeys.DESIGN_LANGUAGE]?.let {
                 try { com.droidbubble.app.model.DesignLanguage.valueOf(it) } catch (_: Exception) { null }
@@ -308,6 +342,8 @@ class SettingsRepository(private val context: Context) {
                         val set = list.toSet()
                         list.filter { it in DEFAULT_MEDIA_LAYERS } + DEFAULT_MEDIA_LAYERS.filter { it !in set }
                     } ?: DEFAULT_MEDIA_LAYERS,
+                mediaControlsScale = preferences[PreferencesKeys.MEDIA_CONTROLS_SCALE] ?: 1.0f,
+                mediaLyricsScale = preferences[PreferencesKeys.MEDIA_LYRICS_SCALE] ?: 1.0f,
                 droidbarEnabled = preferences[PreferencesKeys.DROIDBAR_ENABLED] ?: false,
             droidbarShowFlashlight = preferences[PreferencesKeys.DROIDBAR_SHOW_FLASHLIGHT] ?: true,
             droidbarShowRingMode = preferences[PreferencesKeys.DROIDBAR_SHOW_RING_MODE] ?: true,
@@ -325,9 +361,21 @@ class SettingsRepository(private val context: Context) {
                 ?.map { it.trim() }
                 ?.filter { it.isNotBlank() } ?: emptyList(),
             droidbarBackgroundOpacity = preferences[PreferencesKeys.DROIDBAR_BACKGROUND_OPACITY] ?: 1.0f,
+            droidbarCornerRadiusDp = (preferences[PreferencesKeys.DROIDBAR_CORNER_RADIUS_DP] ?: 26).coerceIn(0, 36),
             droidbarMaxHeightDp = preferences[PreferencesKeys.DROIDBAR_MAX_HEIGHT_DP] ?: 600,
             droidbarYOffsetDp = preferences[PreferencesKeys.DROIDBAR_Y_OFFSET_DP] ?: 0,
-            droidbarHapticsEnabled = preferences[PreferencesKeys.DROIDBAR_HAPTICS_ENABLED] ?: true
+            droidbarHapticsEnabled = preferences[PreferencesKeys.DROIDBAR_HAPTICS_ENABLED] ?: true,
+            droidbarElementShape = preferences[PreferencesKeys.DROIDBAR_ELEMENT_SHAPE] ?: "COOKIE",
+            droidbarShowMediaControls = preferences[PreferencesKeys.DROIDBAR_SHOW_MEDIA_CONTROLS] ?: false,
+            droidbarShowScreenLock = preferences[PreferencesKeys.DROIDBAR_SHOW_SCREEN_LOCK] ?: false,
+            droidbarShowPowerMenu = preferences[PreferencesKeys.DROIDBAR_SHOW_POWER_MENU] ?: false,
+            droidbarShowAutoRotate = preferences[PreferencesKeys.DROIDBAR_SHOW_AUTO_ROTATE] ?: false,
+            droidbarShowDnd = preferences[PreferencesKeys.DROIDBAR_SHOW_DND] ?: false,
+            droidbarShowAirplaneMode = preferences[PreferencesKeys.DROIDBAR_SHOW_AIRPLANE_MODE] ?: false,
+            droidbarShowBluetooth = preferences[PreferencesKeys.DROIDBAR_SHOW_BLUETOOTH] ?: false,
+            droidbarEdgeSide = preferences[PreferencesKeys.DROIDBAR_EDGE_SIDE] ?: "RIGHT",
+            droidbarLayoutMode = preferences[PreferencesKeys.DROIDBAR_LAYOUT_MODE] ?: "LIST",
+            droidbarThreeColumnGridEnabled = preferences[PreferencesKeys.DROIDBAR_THREE_COLUMN_GRID_ENABLED] ?: false
             )
 
             val newSettings = update(current)
@@ -368,6 +416,7 @@ class SettingsRepository(private val context: Context) {
             preferences[PreferencesKeys.ALWAYS_SHOW_PILL] = newSettings.alwaysShowPill
             preferences[PreferencesKeys.SHOW_DUAL_ACTIVITY_IN_COMPACT] = newSettings.showDualActivityInCompact
             preferences[PreferencesKeys.SHOW_FPS] = newSettings.showFps
+            preferences[PreferencesKeys.SHOW_RAM] = newSettings.showRam
             preferences[PreferencesKeys.SHOW_WEATHER] = newSettings.showWeather
             preferences[PreferencesKeys.SHOW_NETWORK_SPEED] = newSettings.showNetworkSpeed
             preferences[PreferencesKeys.SHOW_ALARM] = newSettings.showAlarm
@@ -380,6 +429,7 @@ class SettingsRepository(private val context: Context) {
             preferences[PreferencesKeys.FONT_KEY] = newSettings.fontKey
             preferences[PreferencesKeys.SWAP_ACTIVITIES_ON_SWIPE] = newSettings.swapActivitiesOnSwipe
             preferences[PreferencesKeys.BLURRED_ALBUM_ART_BACKGROUND] = newSettings.blurredAlbumArtBackground
+            preferences[PreferencesKeys.FULL_COVER_ALBUM_ART_BACKGROUND] = newSettings.fullCoverAlbumArtBackground
             preferences[PreferencesKeys.MEDIA_BLUR_EQUALIZER] = newSettings.mediaBlurEqualizer
             preferences[PreferencesKeys.DESIGN_LANGUAGE] = newSettings.designLanguage.name
             preferences[PreferencesKeys.GLASS_ENABLED] = (newSettings.designLanguage == com.droidbubble.app.model.DesignLanguage.GLASS)
@@ -398,6 +448,8 @@ class SettingsRepository(private val context: Context) {
             preferences[PreferencesKeys.FEATURE_PRIORITIES] = newSettings.featurePriorities.joinToString(",")
             preferences[PreferencesKeys.MEDIA_CONTROL_ALIGNMENT] = newSettings.mediaControlAlignment
             preferences[PreferencesKeys.MEDIA_LAYERS_ORDER] = newSettings.mediaLayersOrder.joinToString(",")
+            preferences[PreferencesKeys.MEDIA_CONTROLS_SCALE] = newSettings.mediaControlsScale
+            preferences[PreferencesKeys.MEDIA_LYRICS_SCALE] = newSettings.mediaLyricsScale
             preferences[PreferencesKeys.DROIDBAR_ENABLED] = newSettings.droidbarEnabled
             preferences[PreferencesKeys.DROIDBAR_SHOW_FLASHLIGHT] = newSettings.droidbarShowFlashlight
             preferences[PreferencesKeys.DROIDBAR_SHOW_RING_MODE] = newSettings.droidbarShowRingMode
@@ -409,9 +461,21 @@ class SettingsRepository(private val context: Context) {
             preferences[PreferencesKeys.DROIDBAR_CUSTOM_APPS] = newSettings.droidbarCustomApps.joinToString(",")
             preferences[PreferencesKeys.DROIDBAR_SHORTCUT_IDS] = newSettings.droidbarShortcutIds.joinToString(",")
             preferences[PreferencesKeys.DROIDBAR_BACKGROUND_OPACITY] = newSettings.droidbarBackgroundOpacity
+            preferences[PreferencesKeys.DROIDBAR_CORNER_RADIUS_DP] = newSettings.droidbarCornerRadiusDp.coerceIn(0, 36)
             preferences[PreferencesKeys.DROIDBAR_MAX_HEIGHT_DP] = newSettings.droidbarMaxHeightDp
             preferences[PreferencesKeys.DROIDBAR_Y_OFFSET_DP] = newSettings.droidbarYOffsetDp
             preferences[PreferencesKeys.DROIDBAR_HAPTICS_ENABLED] = newSettings.droidbarHapticsEnabled
+            preferences[PreferencesKeys.DROIDBAR_ELEMENT_SHAPE] = newSettings.droidbarElementShape
+            preferences[PreferencesKeys.DROIDBAR_SHOW_MEDIA_CONTROLS] = newSettings.droidbarShowMediaControls
+            preferences[PreferencesKeys.DROIDBAR_SHOW_SCREEN_LOCK] = newSettings.droidbarShowScreenLock
+            preferences[PreferencesKeys.DROIDBAR_SHOW_POWER_MENU] = newSettings.droidbarShowPowerMenu
+            preferences[PreferencesKeys.DROIDBAR_SHOW_AUTO_ROTATE] = newSettings.droidbarShowAutoRotate
+            preferences[PreferencesKeys.DROIDBAR_SHOW_DND] = newSettings.droidbarShowDnd
+            preferences[PreferencesKeys.DROIDBAR_SHOW_AIRPLANE_MODE] = newSettings.droidbarShowAirplaneMode
+            preferences[PreferencesKeys.DROIDBAR_SHOW_BLUETOOTH] = newSettings.droidbarShowBluetooth
+            preferences[PreferencesKeys.DROIDBAR_EDGE_SIDE] = newSettings.droidbarEdgeSide
+            preferences[PreferencesKeys.DROIDBAR_LAYOUT_MODE] = newSettings.droidbarLayoutMode
+            preferences[PreferencesKeys.DROIDBAR_THREE_COLUMN_GRID_ENABLED] = newSettings.droidbarThreeColumnGridEnabled
         }
     }
 }

@@ -50,7 +50,9 @@ class IslandAccessibilityService : AccessibilityService() {
             if (km != null) {
                 IslandStateManager.setDeviceLocked(km.isKeyguardLocked)
             }
-            val pkg = event.packageName?.toString() ?: return
+            val pkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+                ?: event.packageName?.toString()
+                ?: return
             if (pkg == IslandStateManager.dismissedMediaPackage) {
                 IslandStateManager.unDismissMedia(pkg)
             }

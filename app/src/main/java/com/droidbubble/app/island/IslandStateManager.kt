@@ -7,6 +7,7 @@ import com.droidbubble.app.model.MediaInfo
 import com.droidbubble.app.model.NotificationInfo
 import com.droidbubble.app.model.ScreenRecordingState
 import com.droidbubble.app.model.FpsInfo
+import com.droidbubble.app.model.RamInfo
 import com.droidbubble.app.model.WeatherInfo
 import com.droidbubble.app.model.NetworkSpeedInfo
 import kotlinx.coroutines.CoroutineScope
@@ -112,6 +113,15 @@ object IslandStateManager {
     fun updateFps(info: FpsInfo) {
         if (_fpsInfo.value != info) {
             _fpsInfo.value = info
+        }
+    }
+
+    private val _ramInfo = MutableStateFlow(RamInfo())
+    val ramInfo: StateFlow<RamInfo> = _ramInfo.asStateFlow()
+
+    fun updateRam(info: RamInfo) {
+        if (_ramInfo.value != info) {
+            _ramInfo.value = info
         }
     }
 

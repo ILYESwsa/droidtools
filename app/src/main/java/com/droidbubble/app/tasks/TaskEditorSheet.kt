@@ -13,7 +13,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.droidbubble.app.island.M3CloverShape
+import com.droidbubble.app.theme.CleanSwitch
 import com.droidbubble.app.ui.main.AppPickerDialog
 import com.droidbubble.app.ui.main.CookieIconBox
 import com.droidbubble.app.ui.main.GroupPosition
@@ -280,7 +283,7 @@ fun TaskEditorScreen(
                                     )
                                 },
                                 trailingContent = {
-                                    Switch(
+                                    CleanSwitch(
                                         checked = showInBubble,
                                         onCheckedChange = { showInBubble = it }
                                     )
@@ -299,7 +302,7 @@ fun TaskEditorScreen(
                                     )
                                 },
                                 trailingContent = {
-                                    Switch(
+                                    CleanSwitch(
                                         checked = showInDroidbar,
                                         onCheckedChange = { showInDroidbar = it }
                                     )
@@ -351,7 +354,7 @@ fun TaskEditorScreen(
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (automationEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Switch(
+                                CleanSwitch(
                                     checked = automationEnabled,
                                     onCheckedChange = { automationEnabled = it }
                                 )
@@ -965,6 +968,118 @@ fun TaskEditorScreen(
                                                     fontSize = 11.sp
                                                 )
                                             }
+                                        }
+
+                                        // Inline customization for RunShortcut
+                                        if (action is TaskAction.RunShortcut) {
+                                            val availableShortcuts by TasksRepository.getInstance(context).shortcuts.collectAsState()
+                                            val selectableShortcuts = availableShortcuts.filter { it.id != initialShortcut?.id }
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Shortcut to run",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                if (selectableShortcuts.isEmpty()) {
+                                                    Text(
+                                                        text = "No other shortcuts available",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                } else {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .horizontalScroll(rememberScrollState()),
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        selectableShortcuts.forEach { target ->
+                                                            FilterChip(
+                                                                selected = action.shortcutId == target.id,
+                                                                onClick = {
+                                                                    actions = actions.toMutableList().also { list ->
+                                                                        list[index] = action.copy(
+                                                                            shortcutId = target.id,
+                                                                            shortcutName = target.name
+                                                                        )
+                                                                    }
+                                                                },
+                                                                label = { Text(target.name) }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Inline customization for Vibrate
+                                        if (action is TaskAction.Vibrate) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text("Duration", style = MaterialTheme.typography.labelMedium)
+                                                    Text("${action.durationMs} ms", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                                }
+                                                Slider(
+                                                    value = action.durationMs.toFloat(),
+                                                    onValueChange = { v ->
+                                                        val snapped = ((v / 10f).roundToInt() * 10).coerceIn(20, 2000)
+                                                        actions = actions.toMutableList().also { list ->
+                                                            list[index] = action.copy(durationMs = snapped)
+                                                        }
+                                                    },
+                                                    valueRange = 20f..2000f,
+                                                    modifier = Modifier.height(28.dp)
+                                                )
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text("Intensity", style = MaterialTheme.typography.labelMedium)
+                                                    Text("${(action.intensity * 100 / 255).coerceIn(1, 100)}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                                }
+                                                Slider(
+                                                    value = action.intensity.toFloat(),
+                                                    onValueChange = { v ->
+                                                        actions = actions.toMutableList().also { list ->
+                                                            list[index] = action.copy(intensity = v.roundToInt().coerceIn(1, 255))
+                                                        }
+                                                    },
+                                                    valueRange = 1f..255f,
+                                                    modifier = Modifier.height(28.dp)
+                                                )
+                                            }
+                                        }
+
+                                        // Inline customization for OpenLink
+                                        if (action is TaskAction.OpenLink) {
+                                            OutlinedTextField(
+                                                value = action.url,
+                                                onValueChange = { newUrl ->
+                                                    actions = actions.toMutableList().also { list ->
+                                                        list[index] = action.copy(url = newUrl)
+                                                    }
+                                                },
+                                                label = { Text("URL (supports {var})", fontSize = 12.sp) },
+                                                placeholder = { Text("https://example.com") },
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                                            )
                                         }
 
                                         // Inline customization for WaitBlock
@@ -1905,6 +2020,61 @@ fun TaskEditorScreen(
                             title = "Notification",
                             text = "Shortcut executed"
                         )
+                        showAddActionDialog = false
+                    }
+                ),
+                ActionCatalogEntry(
+                    key = "run_shortcut",
+                    title = "Run another shortcut",
+                    subtitle = "Execute another saved shortcut",
+                    category = "Flow & Logic",
+                    icon = Icons.Default.PlayCircleOutline,
+                    onSelect = {
+                        actions = actions + TaskAction.RunShortcut()
+                        showAddActionDialog = false
+                    }
+                ),
+                ActionCatalogEntry(
+                    key = "stop_shortcut",
+                    title = "Stop shortcut",
+                    subtitle = "Stop executing the current shortcut",
+                    category = "Flow & Logic",
+                    icon = Icons.Default.StopCircle,
+                    onSelect = {
+                        actions = actions + TaskAction.StopShortcut
+                        showAddActionDialog = false
+                    }
+                ),
+                ActionCatalogEntry(
+                    key = "vibrate",
+                    title = "Vibrate",
+                    subtitle = "Vibrate device with custom duration and intensity",
+                    category = "System & Device",
+                    icon = Icons.Default.Vibration,
+                    onSelect = {
+                        actions = actions + TaskAction.Vibrate()
+                        showAddActionDialog = false
+                    }
+                ),
+                ActionCatalogEntry(
+                    key = "open_link",
+                    title = "Open link",
+                    subtitle = "Open a URL in the default browser",
+                    category = "System & Device",
+                    icon = Icons.Default.Language,
+                    onSelect = {
+                        actions = actions + TaskAction.OpenLink()
+                        showAddActionDialog = false
+                    }
+                ),
+                ActionCatalogEntry(
+                    key = "lock_device",
+                    title = "Lock device",
+                    subtitle = "Turn off and lock the screen",
+                    category = "System & Device",
+                    icon = Icons.Default.Lock,
+                    onSelect = {
+                        actions = actions + TaskAction.LockDevice
                         showAddActionDialog = false
                     }
                 )

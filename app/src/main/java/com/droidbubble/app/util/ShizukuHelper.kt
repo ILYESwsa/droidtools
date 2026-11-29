@@ -148,7 +148,12 @@ object ShizukuHelper {
         }
     }
 
-    fun setSystemStatusBarIconsHidden(context: Context, hidden: Boolean, onResult: ((Boolean) -> Unit)? = null) {
+    fun setSystemStatusBarIconsHidden(
+        context: Context,
+        hidden: Boolean,
+        keepClockVisible: Boolean = false,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val wasAlreadyHidden = prefs.getBoolean(KEY_STATUS_BAR_HIDDEN_STATE, false)
         prefs.edit().putBoolean(KEY_STATUS_BAR_HIDDEN_STATE, hidden).apply()
@@ -165,11 +170,21 @@ object ShizukuHelper {
                 emptyList()
             }
 
-            val fullBlacklistString = if (dynamicSlots.isNotEmpty()) {
-                (ICON_BLACKLIST_FULL.split(",") + dynamicSlots).map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(",")
+            val baseSlots = if (keepClockVisible) {
+                ICON_BLACKLIST_FULL.split(",").filterNot { it == "clock" || it == "time" }
             } else {
-                ICON_BLACKLIST_FULL
+                ICON_BLACKLIST_FULL.split(",")
             }
+            val filteredDynamic = if (keepClockVisible) {
+                dynamicSlots.filterNot { it == "clock" || it == "time" }
+            } else {
+                dynamicSlots
+            }
+            val fullBlacklistString = (baseSlots + filteredDynamic)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .joinToString(",")
 
             if (hidden && !wasAlreadyHidden) {
                 // Snapshot existing icon_blacklist, policy_control, and battery percent BEFORE overwriting
@@ -221,7 +236,11 @@ object ShizukuHelper {
                 try {
                     if (hidden) {
                         Settings.Secure.putString(context.contentResolver, "icon_blacklist", fullBlacklistString)
-                        Settings.Global.putString(context.contentResolver, "policy_control", "immersive.status=*")
+                        Settings.Global.putString(
+                            context.contentResolver,
+                            "policy_control",
+                            if (keepClockVisible) savedPolicyControl else "immersive.status=*"
+                        )
                         Settings.Secure.putString(context.contentResolver, "status_bar_show_notification_icon", "0")
                         Settings.Secure.putString(context.contentResolver, "show_notification_icon", "0")
                         runCatching {
@@ -251,11 +270,25 @@ object ShizukuHelper {
             // the entire status bar system-icons area (including the battery icon & percentage),
             // clock, and notification icons at the StatusBarManagerService level
             val commands = if (hidden) {
+                val disableCmd = if (keepClockVisible) {
+                    "cmd statusbar send-disable-flag system-icons notification-icons"
+                } else {
+                    "cmd statusbar send-disable-flag system-icons clock notification-icons"
+                }
+                val hiddenPolicyCmd = if (keepClockVisible) {
+                    if (!savedPolicyControl.isNullOrBlank()) {
+                        "settings put global policy_control \"$savedPolicyControl\""
+                    } else {
+                        "settings delete global policy_control"
+                    }
+                } else {
+                    "settings put global policy_control \"immersive.status=*\""
+                }
                 listOf(
-                    "cmd statusbar send-disable-flag system-icons clock notification-icons",
+                    disableCmd,
                     "settings put secure icon_blacklist \"$fullBlacklistString\"",
                     "settings put system status_bar_show_battery_percent 0",
-                    "settings put global policy_control \"immersive.status=*\"",
+                    hiddenPolicyCmd,
                     "settings put secure status_bar_show_notification_icon 0",
                     "settings put secure show_notification_icon 0"
                 )

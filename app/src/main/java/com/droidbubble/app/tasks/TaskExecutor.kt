@@ -12,6 +12,9 @@ import android.media.AudioManager
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.app.NotificationCompat
@@ -31,6 +34,8 @@ import kotlin.math.roundToLong
 
 object TaskExecutor {
 
+    private class StopShortcutSignal : Exception()
+
     fun execute(context: Context, shortcut: TaskShortcut) {
         val appContext = context.applicationContext
         val repository = TasksRepository.getInstance(appContext)
@@ -38,14 +43,17 @@ object TaskExecutor {
         CoroutineScope(Dispatchers.Default).launch {
             delay(100L)
             val localVars = mutableMapOf<String, String>()
-            executeBlockRange(
-                context = appContext,
-                repository = repository,
-                localVars = localVars,
-                actions = shortcut.actions,
-                startIndex = 0,
-                endIndex = shortcut.actions.size
-            )
+            try {
+                executeBlockRange(
+                    context = appContext,
+                    repository = repository,
+                    localVars = localVars,
+                    actions = shortcut.actions,
+                    startIndex = 0,
+                    endIndex = shortcut.actions.size
+                )
+            } catch (_: StopShortcutSignal) {
+            }
 
             if (shortcut.showInBubble) {
                 IslandStateManager.triggerTaskConfirmation(shortcut.iconName, shortcut.name)
@@ -59,7 +67,8 @@ object TaskExecutor {
         localVars: MutableMap<String, String>,
         actions: List<TaskAction>,
         startIndex: Int,
-        endIndex: Int
+        endIndex: Int,
+        depth: Int = 0
     ) {
         var i = startIndex
         while (i < endIndex) {
@@ -81,7 +90,8 @@ object TaskExecutor {
                                 localVars = localVars,
                                 actions = actions,
                                 startIndex = i + 1,
-                                endIndex = matchEnd
+                                endIndex = matchEnd,
+                                depth = depth
                             )
                         }
                         i = matchEnd + 1
@@ -96,7 +106,8 @@ object TaskExecutor {
                                 localVars = localVars,
                                 actions = actions,
                                 startIndex = i + 1,
-                                endIndex = endIndex
+                                endIndex = endIndex,
+                                depth = depth
                             )
                         }
                         i = endIndex
@@ -106,7 +117,7 @@ object TaskExecutor {
                     i++
                 }
                 else -> {
-                    executeSingleAction(context, repository, localVars, action)
+                    executeSingleAction(context, repository, localVars, action, depth)
                     if (action !is TaskAction.WaitBlock &&
                         action !is TaskAction.SetVariable &&
                         action !is TaskAction.AddToVariable &&
@@ -197,7 +208,8 @@ object TaskExecutor {
         context: Context,
         repository: TasksRepository,
         localVars: MutableMap<String, String>,
-        action: TaskAction
+        action: TaskAction,
+        depth: Int = 0
     ) {
         when (action) {
             is TaskAction.SetVariable -> {
@@ -630,6 +642,73 @@ object TaskExecutor {
                         // 3. Cancel matching system notifications via NotificationReceiverService
                         NotificationReceiverService.instance?.cancelMatchingNotifications(resolvedTarget, false)
                     }
+                }
+            }
+            is TaskAction.RunShortcut -> {
+                if (depth < 8) {
+                    val target = repository.shortcuts.value.firstOrNull {
+                        (action.shortcutId.isNotBlank() && it.id == action.shortcutId) ||
+                            (action.shortcutName.isNotBlank() && it.name == action.shortcutName)
+                    }
+                    if (target != null) {
+                        try {
+                            executeBlockRange(
+                                context = context,
+                                repository = repository,
+                                localVars = mutableMapOf(),
+                                actions = target.actions,
+                                startIndex = 0,
+                                endIndex = target.actions.size,
+                                depth = depth + 1
+                            )
+                        } catch (_: StopShortcutSignal) {
+                        }
+                    }
+                }
+            }
+            is TaskAction.StopShortcut -> {
+                throw StopShortcutSignal()
+            }
+            is TaskAction.Vibrate -> {
+                runCatching {
+                    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                        vm?.defaultVibrator
+                    } else {
+                        @Suppress("DEPRECATION")
+                        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                    }
+                    if (vibrator != null && vibrator.hasVibrator()) {
+                        val dur = action.durationMs.toLong().coerceIn(10L, 5000L)
+                        val amp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && vibrator.hasAmplitudeControl()) {
+                            action.intensity.coerceIn(1, 255)
+                        } else {
+                            VibrationEffect.DEFAULT_AMPLITUDE
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            vibrator.vibrate(VibrationEffect.createOneShot(dur, amp))
+                        } else {
+                            @Suppress("DEPRECATION")
+                            vibrator.vibrate(dur)
+                        }
+                    }
+                }
+            }
+            is TaskAction.OpenLink -> {
+                runCatching {
+                    val raw = interpolateText(action.url, localVars, repository).trim()
+                    if (raw.isNotBlank()) {
+                        val finalUrl = if (raw.contains("://")) raw else "https://$raw"
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(finalUrl)).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    }
+                }
+            }
+            is TaskAction.LockDevice -> {
+                runCatching {
+                    IslandAccessibilityService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                 }
             }
             is TaskAction.RepeatStart, is TaskAction.RepeatEnd -> {}
