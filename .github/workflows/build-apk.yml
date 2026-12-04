@@ -15,7 +15,15 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
-      - run: ./gradlew assembleDebug --stacktrace
+      - name: Build
+        run: |
+          set +e
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee build.log
+          code=${PIPESTATUS[0]}
+          if [ $code -ne 0 ]; then
+            grep -E "^e: |error:|What went wrong|Caused by|Execution failed|Could not" -A2 build.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:380}"; done
+          fi
+          exit $code
       - uses: actions/upload-artifact@v4
         with:
           name: droidtools-debug-apk
