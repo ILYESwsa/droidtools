@@ -77,7 +77,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.BorderOuter
+import androidx.compose.material.icons.filled.History
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateDpAsState
@@ -179,8 +186,10 @@ import androidx.compose.material.icons.filled.FontDownload
 import androidx.compose.material3.RadioButton
 import com.droidbubble.app.theme.CleanSwitch
 import com.droidbubble.app.theme.ISLAND_FONTS
+import androidx.compose.material.icons.filled.Layers
 import com.droidbubble.app.model.DEFAULT_FEATURE_PRIORITIES
 import com.droidbubble.app.model.DesignLanguage
+import com.droidbubble.app.model.IslandStackStyle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -3075,6 +3084,145 @@ private fun CutoutPositionOptionButton(
     }
 }
 
+@Composable
+private fun IslandStyleOptionButton(
+    label: String,
+    style: IslandStackStyle,
+    isSelected: Boolean,
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        },
+        label = "islandStyleBtnBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        label = "islandStyleBtnContent"
+    )
+    val bezelStrokeColor = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    }
+    val pillColor = if (isSelected) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+    }
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .height(92.dp)
+            .clip(shape),
+        shape = shape,
+        color = containerColor,
+        border = null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 12.dp, bottom = 10.dp, start = 6.dp, end = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            androidx.compose.foundation.Canvas(
+                modifier = Modifier
+                    .width(88.dp)
+                    .height(42.dp)
+            ) {
+                val strokePx = 1.7.dp.toPx()
+                val cornerPx = 11.dp.toPx()
+                val padX = 4.dp.toPx()
+                val topY = 4.dp.toPx()
+                val bottomY = size.height
+                val leftX = padX
+                val rightX = size.width - padX
+
+                val bezelOutlinePath = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(leftX, bottomY)
+                    lineTo(leftX, topY + cornerPx)
+                    quadraticTo(leftX, topY, leftX + cornerPx, topY)
+                    lineTo(rightX - cornerPx, topY)
+                    quadraticTo(rightX, topY, rightX, topY + cornerPx)
+                    lineTo(rightX, bottomY)
+                }
+                drawPath(
+                    path = bezelOutlinePath,
+                    color = bezelStrokeColor,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = strokePx,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round
+                    )
+                )
+
+                val centerX = size.width / 2f
+                val pillTopY = topY + 7.dp.toPx()
+                val pillH = 11.dp.toPx()
+                val pillCorner = androidx.compose.ui.geometry.CornerRadius(pillH / 2f, pillH / 2f)
+
+                when (style) {
+                    IslandStackStyle.CLASSIC -> {
+                        val mainW = 30.dp.toPx()
+                        val gap = 3.5.dp.toPx()
+                        val bubbleR = pillH / 2f
+                        val totalW = mainW + gap + pillH
+                        val startX = centerX - (totalW / 2f)
+                        drawRoundRect(
+                            color = pillColor,
+                            topLeft = androidx.compose.ui.geometry.Offset(startX, pillTopY),
+                            size = androidx.compose.ui.geometry.Size(mainW, pillH),
+                            cornerRadius = pillCorner
+                        )
+                        drawCircle(
+                            color = pillColor,
+                            radius = bubbleR,
+                            center = androidx.compose.ui.geometry.Offset(startX + mainW + gap + bubbleR, pillTopY + bubbleR)
+                        )
+                    }
+                    IslandStackStyle.SHELF -> {
+                        val mainW = 36.dp.toPx()
+                        val shelfW = mainW * 0.80f
+                        val shelfOffsetY = 3.5.dp.toPx()
+                        drawRoundRect(
+                            color = pillColor.copy(alpha = pillColor.alpha * 0.38f),
+                            topLeft = androidx.compose.ui.geometry.Offset(centerX - (shelfW / 2f), pillTopY + shelfOffsetY),
+                            size = androidx.compose.ui.geometry.Size(shelfW, pillH),
+                            cornerRadius = pillCorner
+                        )
+                        drawRoundRect(
+                            color = pillColor,
+                            topLeft = androidx.compose.ui.geometry.Offset(centerX - (mainW / 2f), pillTopY),
+                            size = androidx.compose.ui.geometry.Size(mainW, pillH),
+                            cornerRadius = pillCorner
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -3313,6 +3461,60 @@ fun AppearancePage(
                                 valueRange = 0f..100f,
                                 onValueChange = { onUpdateSettings { s -> s.copy(glassOpacity = it.roundToInt()) } }
                             )
+                        }
+                    }
+                }
+            }
+
+            // Island Style (Classic vs Shelf)
+            item {
+                SettingsCardItem(position = GroupPosition.SINGLE, isActive = false) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp)
+                    ) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Island Style", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = {
+                                Text(
+                                    text = when (settings.islandStackStyle) {
+                                        IslandStackStyle.CLASSIC -> "Auxiliary bubble alongside the pill"
+                                        IslandStackStyle.SHELF -> "Shadow shelf behind the pill with sequential expand"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            leadingContent = {
+                                Icon(Icons.Default.Layers, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            val styles = listOf(
+                                IslandStackStyle.CLASSIC,
+                                IslandStackStyle.SHELF
+                            )
+                            styles.forEachIndexed { index, style ->
+                                val isSelected = settings.islandStackStyle == style
+                                IslandStyleOptionButton(
+                                    label = style.displayName,
+                                    style = style,
+                                    isSelected = isSelected,
+                                    shape = getHorizontalSegmentShape(index, styles.size, isSelected),
+                                    onClick = {
+                                        onUpdateSettings { it.copy(islandStackStyle = style) }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
@@ -4693,281 +4895,194 @@ fun DroidbarPage(
             }
 
             item {
+                val dragView = LocalView.current
+                val dragDensity = LocalDensity.current
+                val cardGapPx = with(dragDensity) { 2.dp.toPx() }
+                val effectiveCardHeight = with(dragDensity) { 64.dp.toPx() }
+                val normalizedOrder = remember(settings.droidbarControlOrder) {
+                    val existing = settings.droidbarControlOrder.filter { it in com.droidbubble.app.model.DEFAULT_DROIDBAR_CONTROL_ORDER }
+                    val missing = com.droidbubble.app.model.DEFAULT_DROIDBAR_CONTROL_ORDER.filter { it !in existing }
+                    existing + missing
+                }
+                val reorderableControls = remember(normalizedOrder) {
+                    mutableStateListOf<String>().apply { addAll(normalizedOrder) }
+                }
+                var draggingControlKey by remember { mutableStateOf<String?>(null) }
+                var controlDragOffset by remember { mutableStateOf(0f) }
+                var controlItemHeightPx by remember { mutableStateOf(0f) }
+
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    SettingsCardItem(position = GroupPosition.TOP) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Flashlight", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.FlashlightOn,
-                                    isChecked = settings.droidbarShowFlashlight
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowFlashlight,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowFlashlight = checked) }
-                                    }
-                                )
+                    reorderableControls.forEachIndexed { index, controlKey ->
+                        key(controlKey) {
+                            val isBeingDragged = draggingControlKey == controlKey
+                            val itemPosition = when {
+                                reorderableControls.size == 1 -> GroupPosition.SINGLE
+                                index == 0 -> GroupPosition.TOP
+                                index == reorderableControls.lastIndex -> GroupPosition.BOTTOM
+                                else -> GroupPosition.MIDDLE
                             }
-                        )
-                    }
+                            val (label, isChecked, toggleFn) = when (controlKey) {
+                                "FLASHLIGHT" -> Triple("Flashlight", settings.droidbarShowFlashlight) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowFlashlight = c) }
+                                }
+                                "RING_MODE" -> Triple("Ring mode", settings.droidbarShowRingMode) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowRingMode = c) }
+                                }
+                                "SCREENSHOT" -> Triple("Screenshot", settings.droidbarShowScreenshot) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowScreenshot = c) }
+                                }
+                                "WIFI" -> Triple("Wi-Fi", settings.droidbarShowWifi) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowWifi = c) }
+                                }
+                                "MOBILE_DATA" -> Triple("Mobile data", settings.droidbarShowMobileData) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowMobileData = c) }
+                                }
+                                "ASSISTANT" -> Triple("Assistant", settings.droidbarShowAssistant) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowAssistant = c) }
+                                }
+                                "MEDIA" -> Triple("Media playback", settings.droidbarShowMediaControls) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowMediaControls = c) }
+                                }
+                                "SCREEN_LOCK" -> Triple("Screen lock", settings.droidbarShowScreenLock) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowScreenLock = c) }
+                                }
+                                "POWER_MENU" -> Triple("Power menu", settings.droidbarShowPowerMenu) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowPowerMenu = c) }
+                                }
+                                "AUTO_ROTATE" -> Triple("Auto-rotate", settings.droidbarShowAutoRotate) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowAutoRotate = c) }
+                                }
+                                "DND" -> Triple("Do Not Disturb", settings.droidbarShowDnd) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowDnd = c) }
+                                }
+                                "AIRPLANE_MODE" -> Triple("Aeroplane mode", settings.droidbarShowAirplaneMode) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowAirplaneMode = c) }
+                                }
+                                else -> Triple("Bluetooth", settings.droidbarShowBluetooth) { c: Boolean ->
+                                    onUpdateSettings { it.copy(droidbarShowBluetooth = c) }
+                                }
+                            }
+                            val cardModifier = Modifier
+                                .zIndex(if (isBeingDragged) 10f else 0f)
+                                .onGloballyPositioned { coords ->
+                                    if (!isBeingDragged && coords.size.height > 0) {
+                                        controlItemHeightPx = coords.size.height.toFloat() + cardGapPx
+                                    }
+                                }
+                                .graphicsLayer {
+                                    if (isBeingDragged) {
+                                        translationY = controlDragOffset
+                                        scaleX = 1.02f
+                                        scaleY = 1.02f
+                                        shadowElevation = 14.dp.toPx()
+                                    }
+                                }
 
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Ring mode", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.NotificationsActive,
-                                    isChecked = settings.droidbarShowRingMode
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowRingMode,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowRingMode = checked) }
+                            SettingsCardItem(
+                                position = if (isBeingDragged) GroupPosition.SINGLE else itemPosition,
+                                modifier = cardModifier
+                            ) {
+                                ListItem(
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    headlineContent = { Text(label, fontWeight = FontWeight.SemiBold) },
+                                    leadingContent = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .pointerInput(controlKey) {
+                                                        detectVerticalDragGestures(
+                                                            onDragStart = {
+                                                                draggingControlKey = controlKey
+                                                                controlDragOffset = 0f
+                                                                dragView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                            },
+                                                            onDragEnd = {
+                                                                if (draggingControlKey == controlKey) {
+                                                                    val updatedOrder = reorderableControls.toList()
+                                                                    onUpdateSettings { it.copy(droidbarControlOrder = updatedOrder) }
+                                                                    dragView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                                                }
+                                                                draggingControlKey = null
+                                                                controlDragOffset = 0f
+                                                            },
+                                                            onDragCancel = {
+                                                                draggingControlKey = null
+                                                                controlDragOffset = 0f
+                                                            },
+                                                            onVerticalDrag = { change, dragAmount ->
+                                                                change.consume()
+                                                                if (draggingControlKey != controlKey) return@detectVerticalDragGestures
+                                                                controlDragOffset += dragAmount
+                                                                val currentIndex = reorderableControls.indexOf(controlKey)
+                                                                if (currentIndex == -1) return@detectVerticalDragGestures
+                                                                val step = if (controlItemHeightPx > 0f) controlItemHeightPx else effectiveCardHeight
+                                                                val threshold = step * 0.5f
+                                                                if (controlDragOffset > threshold && currentIndex < reorderableControls.lastIndex) {
+                                                                    val item = reorderableControls.removeAt(currentIndex)
+                                                                    reorderableControls.add(currentIndex + 1, item)
+                                                                    controlDragOffset -= step
+                                                                    dragView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                                } else if (controlDragOffset < -threshold && currentIndex > 0) {
+                                                                    val item = reorderableControls.removeAt(currentIndex)
+                                                                    reorderableControls.add(currentIndex - 1, item)
+                                                                    controlDragOffset += step
+                                                                    dragView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                                }
+                                                            }
+                                                        )
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Menu,
+                                                    contentDescription = "Drag to reorder",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            if (controlKey == "ASSISTANT") {
+                                                CookieIconBox(
+                                                    painter = painterResource(R.drawable.ic_assistant_mic),
+                                                    isChecked = isChecked
+                                                )
+                                            } else {
+                                                val controlIcon = when (controlKey) {
+                                                    "FLASHLIGHT" -> Icons.Default.FlashlightOn
+                                                    "RING_MODE" -> Icons.Default.NotificationsActive
+                                                    "SCREENSHOT" -> Icons.Default.Screenshot
+                                                    "WIFI" -> Icons.Default.Wifi
+                                                    "MOBILE_DATA" -> Icons.Default.SignalCellularAlt
+                                                    "MEDIA" -> Icons.Default.PlayArrow
+                                                    "SCREEN_LOCK" -> Icons.Default.Lock
+                                                    "POWER_MENU" -> Icons.Default.PowerSettingsNew
+                                                    "AUTO_ROTATE" -> Icons.Default.ScreenRotation
+                                                    "DND" -> Icons.Default.DoNotDisturbOn
+                                                    "AIRPLANE_MODE" -> Icons.Default.AirplanemodeActive
+                                                    else -> Icons.Default.Bluetooth
+                                                }
+                                                CookieIconBox(
+                                                    icon = controlIcon,
+                                                    isChecked = isChecked
+                                                )
+                                            }
+                                        }
+                                    },
+                                    trailingContent = {
+                                        CleanSwitch(
+                                            checked = isChecked,
+                                            onCheckedChange = toggleFn
+                                        )
                                     }
                                 )
                             }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Screenshot", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.Screenshot,
-                                    isChecked = settings.droidbarShowScreenshot
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowScreenshot,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowScreenshot = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Wi-Fi", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.Wifi,
-                                    isChecked = settings.droidbarShowWifi
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowWifi,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowWifi = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Mobile data", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.SignalCellularAlt,
-                                    isChecked = settings.droidbarShowMobileData
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowMobileData,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowMobileData = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Assistant", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    painter = painterResource(R.drawable.ic_assistant_mic),
-                                    isChecked = settings.droidbarShowAssistant
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowAssistant,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowAssistant = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Media playback", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.PlayArrow,
-                                    isChecked = settings.droidbarShowMediaControls
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowMediaControls,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowMediaControls = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Screen lock", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.Lock,
-                                    isChecked = settings.droidbarShowScreenLock
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowScreenLock,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowScreenLock = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Power menu", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.PowerSettingsNew,
-                                    isChecked = settings.droidbarShowPowerMenu
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowPowerMenu,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowPowerMenu = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Auto-rotate", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.ScreenRotation,
-                                    isChecked = settings.droidbarShowAutoRotate
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowAutoRotate,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowAutoRotate = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Do Not Disturb", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.DoNotDisturbOn,
-                                    isChecked = settings.droidbarShowDnd
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowDnd,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowDnd = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.MIDDLE) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Aeroplane mode", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.AirplanemodeActive,
-                                    isChecked = settings.droidbarShowAirplaneMode
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowAirplaneMode,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowAirplaneMode = checked) }
-                                    }
-                                )
-                            }
-                        )
-                    }
-
-                    SettingsCardItem(position = GroupPosition.BOTTOM) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Bluetooth", fontWeight = FontWeight.SemiBold) },
-                            leadingContent = {
-                                CookieIconBox(
-                                    icon = Icons.Default.Bluetooth,
-                                    isChecked = settings.droidbarShowBluetooth
-                                )
-                            },
-                            trailingContent = {
-                                CleanSwitch(
-                                    checked = settings.droidbarShowBluetooth,
-                                    onCheckedChange = { checked ->
-                                        onUpdateSettings { it.copy(droidbarShowBluetooth = checked) }
-                                    }
-                                )
-                            }
-                        )
+                        }
                     }
                 }
             }
@@ -5308,7 +5423,7 @@ fun DroidbarPage(
                         )
                     }
 
-                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.droidbarHapticsEnabled) {
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.droidbarHapticsEnabled) {
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Haptic feedback", fontWeight = FontWeight.SemiBold) },
@@ -5327,6 +5442,223 @@ fun DroidbarPage(
                                 )
                             }
                         )
+                    }
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.droidbarShowHeader) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Battery & clock header", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Show time and battery % at the top of Droidbar") },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.Schedule,
+                                    isChecked = settings.droidbarShowHeader
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowHeader,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarShowHeader = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.droidbarCustomHandleEnabled) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Custom handle", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Adjust collapsed handle height, thickness, and opacity") },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.Tune,
+                                    isChecked = settings.droidbarCustomHandleEnabled
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarCustomHandleEnabled,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarCustomHandleEnabled = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                    if (settings.droidbarCustomHandleEnabled) {
+                        SettingsCardItem(position = GroupPosition.MIDDLE) {
+                            SliderSettingItem(
+                                label = "Handle height",
+                                value = settings.droidbarHandleHeightDp.toFloat(),
+                                unit = "dp",
+                                valueRange = 24f..96f,
+                                onValueChange = { value ->
+                                    onUpdateSettings { it.copy(droidbarHandleHeightDp = value.toInt()) }
+                                }
+                            )
+                        }
+                        SettingsCardItem(position = GroupPosition.MIDDLE) {
+                            SliderSettingItem(
+                                label = "Handle thickness",
+                                value = settings.droidbarHandleThicknessDp.toFloat(),
+                                unit = "dp",
+                                valueRange = 3f..12f,
+                                onValueChange = { value ->
+                                    onUpdateSettings { it.copy(droidbarHandleThicknessDp = value.toInt()) }
+                                }
+                            )
+                        }
+                        SettingsCardItem(position = GroupPosition.MIDDLE) {
+                            SliderSettingItem(
+                                label = "Handle opacity",
+                                value = settings.droidbarHandleOpacity * 100f,
+                                unit = "%",
+                                valueRange = 15f..100f,
+                                onValueChange = { value ->
+                                    onUpdateSettings { it.copy(droidbarHandleOpacity = (value / 100f).coerceIn(0.15f, 1f)) }
+                                }
+                            )
+                        }
+                    }
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.droidbarCustomSpacingEnabled) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Custom spacing & padding", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Adjust item gap and inner bar padding") },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.GridView,
+                                    isChecked = settings.droidbarCustomSpacingEnabled
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarCustomSpacingEnabled,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarCustomSpacingEnabled = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                    if (settings.droidbarCustomSpacingEnabled) {
+                        SettingsCardItem(position = GroupPosition.MIDDLE) {
+                            SliderSettingItem(
+                                label = "Item spacing",
+                                value = settings.droidbarItemSpacingDp.toFloat(),
+                                unit = "dp",
+                                valueRange = 2f..16f,
+                                onValueChange = { value ->
+                                    onUpdateSettings { it.copy(droidbarItemSpacingDp = value.toInt()) }
+                                }
+                            )
+                        }
+                        SettingsCardItem(position = GroupPosition.MIDDLE) {
+                            SliderSettingItem(
+                                label = "Bar padding",
+                                value = settings.droidbarPaddingDp.toFloat(),
+                                unit = "dp",
+                                valueRange = 4f..20f,
+                                onValueChange = { value ->
+                                    onUpdateSettings { it.copy(droidbarPaddingDp = value.toInt()) }
+                                }
+                            )
+                        }
+                    }
+                    SettingsCardItem(position = GroupPosition.MIDDLE, isActive = settings.droidbarCustomAccentEnabled) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Custom accent color", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Override active tile highlight color") },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.Palette,
+                                    isChecked = settings.droidbarCustomAccentEnabled
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarCustomAccentEnabled,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarCustomAccentEnabled = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                    if (settings.droidbarCustomAccentEnabled) {
+                        val accentSwatches = listOf(
+                            0xFF64D2FFL,
+                            0xFF30D158L,
+                            0xFFFF9F0AL,
+                            0xFFFF375FL,
+                            0xFFBF5AF2L,
+                            0xFFFFFFFFL
+                        )
+                        SettingsCardItem(position = GroupPosition.MIDDLE) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                accentSwatches.forEach { argb ->
+                                    val isSelected = settings.droidbarAccentColorArgb == argb
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(argb.toInt()))
+                                            .border(
+                                                width = if (isSelected) 3.dp else 1.dp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.25f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable {
+                                                onUpdateSettings { it.copy(droidbarAccentColorArgb = argb) }
+                                            }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    SettingsCardItem(
+                        position = if (settings.droidbarOutlineEnabled) GroupPosition.MIDDLE else GroupPosition.BOTTOM,
+                        isActive = settings.droidbarOutlineEnabled
+                    ) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Droidbar outline", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Draw a subtle border around the expanded bar") },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.BorderOuter,
+                                    isChecked = settings.droidbarOutlineEnabled
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarOutlineEnabled,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarOutlineEnabled = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                    if (settings.droidbarOutlineEnabled) {
+                        SettingsCardItem(position = GroupPosition.BOTTOM) {
+                            SliderSettingItem(
+                                label = "Outline thickness",
+                                value = settings.droidbarOutlineThicknessDp,
+                                unit = "dp",
+                                valueRange = 0.5f..3.5f,
+                                onValueChange = { value ->
+                                    onUpdateSettings { it.copy(droidbarOutlineThicknessDp = value) }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -5350,6 +5682,8 @@ fun DroidbarAppsConfigPage(
     val allShortcuts by tasksRepo.shortcuts.collectAsState()
     var slotToEdit by remember { mutableIntStateOf(-1) }
     var showAppPicker by remember { mutableStateOf(false) }
+    var editingFolder by remember { mutableStateOf<com.droidbubble.app.model.DroidbarAppFolder?>(null) }
+    var isAddingFolder by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier,
@@ -5388,110 +5722,330 @@ fun DroidbarAppsConfigPage(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // TOGGLE: USE MOST USED APPS
+            // TOGGLE: USE MOST USED APPS & RECENT APPS STRIP
             item {
-                SettingsCardItem(position = GroupPosition.SINGLE) {
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text("Use most used apps", fontWeight = FontWeight.SemiBold) },
-                        trailingContent = {
-                            CleanSwitch(
-                                checked = settings.droidbarUseMostUsedApps,
-                                onCheckedChange = { checked ->
-                                    onUpdateSettings { it.copy(droidbarUseMostUsedApps = checked) }
-                                }
-                            )
-                        }
-                    )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    SettingsCardItem(position = GroupPosition.TOP) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Use most used apps", fontWeight = FontWeight.SemiBold) },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarUseMostUsedApps,
+                                    onCheckedChange = { checked ->
+                                        onUpdateSettings { it.copy(droidbarUseMostUsedApps = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.BOTTOM, isActive = settings.droidbarShowRecentApps) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("Recent apps strip", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Show recently used apps alongside pinned apps") },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.History,
+                                    isChecked = settings.droidbarShowRecentApps
+                                )
+                            },
+                            trailingContent = {
+                                CleanSwitch(
+                                    checked = settings.droidbarShowRecentApps,
+                                    onCheckedChange = { checked ->
+                                        if (checked && !MostUsedAppsHelper.hasUsageStatsPermission(context)) {
+                                            context.startActivity(
+                                                Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                }
+                                            )
+                                        }
+                                        onUpdateSettings { it.copy(droidbarShowRecentApps = checked) }
+                                    }
+                                )
+                            }
+                        )
+                    }
                 }
             }
 
-            // WHEN OFF: MANUALLY CHANGE EACH APP
+            // WHEN OFF: MANUALLY CHANGE & DRAG-REORDER EACH APP
             if (!settings.droidbarUseMostUsedApps) {
                 item {
                     SectionHeader(title = "App Slots (1 - 6)")
                 }
 
                 item {
+                    val dragView = LocalView.current
+                    val dragDensity = LocalDensity.current
+                    val cardGapPx = with(dragDensity) { 2.dp.toPx() }
+                    val effectiveCardHeight = with(dragDensity) { 72.dp.toPx() }
+                    val reorderableSlots = remember(settings.droidbarCustomApps) {
+                        mutableStateListOf<Pair<Int, String>>().apply {
+                            for (i in 0 until 6) {
+                                add(i to (settings.droidbarCustomApps.getOrNull(i) ?: ""))
+                            }
+                        }
+                    }
+                    var draggingSlotId by remember { mutableStateOf<Int?>(null) }
+                    var slotDragOffset by remember { mutableStateOf(0f) }
+                    var slotItemHeightPx by remember { mutableStateOf(0f) }
+
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         val pm = context.packageManager
-                        for (slotIndex in 0 until 6) {
-                            val pkg = settings.droidbarCustomApps.getOrNull(slotIndex)
-                            val appInfo = remember(pkg) {
-                                if (!pkg.isNullOrBlank()) {
-                                    runCatching {
-                                        val ai = pm.getApplicationInfo(pkg, 0)
-                                        BarAppInfo(
-                                            packageName = pkg,
-                                            label = pm.getApplicationLabel(ai).toString(),
-                                            iconBitmap = MostUsedAppsHelper.drawableToBitmap(pm.getApplicationIcon(ai))
-                                        )
-                                    }.getOrNull()
-                                } else null
-                            }
+                        reorderableSlots.forEachIndexed { displayIndex, slotEntry ->
+                            key(slotEntry.first) {
+                                val slotId = slotEntry.first
+                                val pkg = slotEntry.second
+                                val isBeingDragged = draggingSlotId == slotId
+                                val appInfo = remember(pkg) {
+                                    if (pkg.isNotBlank()) {
+                                        runCatching {
+                                            val ai = pm.getApplicationInfo(pkg, 0)
+                                            BarAppInfo(
+                                                packageName = pkg,
+                                                label = pm.getApplicationLabel(ai).toString(),
+                                                iconBitmap = MostUsedAppsHelper.drawableToBitmap(pm.getApplicationIcon(ai))
+                                            )
+                                        }.getOrNull()
+                                    } else null
+                                }
 
-                            val position = when (slotIndex) {
-                                0 -> GroupPosition.TOP
-                                5 -> GroupPosition.BOTTOM
+                                val position = when (displayIndex) {
+                                    0 -> GroupPosition.TOP
+                                    5 -> GroupPosition.BOTTOM
+                                    else -> GroupPosition.MIDDLE
+                                }
+
+                                val cardModifier = Modifier
+                                    .zIndex(if (isBeingDragged) 10f else 0f)
+                                    .onGloballyPositioned { coords ->
+                                        if (!isBeingDragged && coords.size.height > 0) {
+                                            slotItemHeightPx = coords.size.height.toFloat() + cardGapPx
+                                        }
+                                    }
+                                    .graphicsLayer {
+                                        if (isBeingDragged) {
+                                            translationY = slotDragOffset
+                                            scaleX = 1.02f
+                                            scaleY = 1.02f
+                                            shadowElevation = 14.dp.toPx()
+                                        }
+                                    }
+
+                                SettingsCardItem(
+                                    position = if (isBeingDragged) GroupPosition.SINGLE else position,
+                                    modifier = cardModifier
+                                ) {
+                                    ListItem(
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        headlineContent = {
+                                            Text(
+                                                text = appInfo?.label ?: "Slot ${displayIndex + 1}: Select App",
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        supportingContent = {
+                                            Text(
+                                                text = if (appInfo != null) "Slot ${displayIndex + 1} • Tap to change" else "Slot ${displayIndex + 1} (Empty)",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        },
+                                        leadingContent = {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(36.dp)
+                                                        .pointerInput(slotId) {
+                                                            detectVerticalDragGestures(
+                                                                onDragStart = {
+                                                                    draggingSlotId = slotId
+                                                                    slotDragOffset = 0f
+                                                                    dragView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                                },
+                                                                onDragEnd = {
+                                                                    if (draggingSlotId == slotId) {
+                                                                        val updatedApps = reorderableSlots.map { it.second }
+                                                                        onUpdateSettings { it.copy(droidbarCustomApps = updatedApps) }
+                                                                        dragView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                                                    }
+                                                                    draggingSlotId = null
+                                                                    slotDragOffset = 0f
+                                                                },
+                                                                onDragCancel = {
+                                                                    draggingSlotId = null
+                                                                    slotDragOffset = 0f
+                                                                },
+                                                                onVerticalDrag = { change, dragAmount ->
+                                                                    change.consume()
+                                                                    if (draggingSlotId != slotId) return@detectVerticalDragGestures
+                                                                    slotDragOffset += dragAmount
+                                                                    val currentIndex = reorderableSlots.indexOfFirst { it.first == slotId }
+                                                                    if (currentIndex == -1) return@detectVerticalDragGestures
+                                                                    val step = if (slotItemHeightPx > 0f) slotItemHeightPx else effectiveCardHeight
+                                                                    val threshold = step * 0.5f
+                                                                    if (slotDragOffset > threshold && currentIndex < reorderableSlots.lastIndex) {
+                                                                        val item = reorderableSlots.removeAt(currentIndex)
+                                                                        reorderableSlots.add(currentIndex + 1, item)
+                                                                        slotDragOffset -= step
+                                                                        dragView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                                    } else if (slotDragOffset < -threshold && currentIndex > 0) {
+                                                                        val item = reorderableSlots.removeAt(currentIndex)
+                                                                        reorderableSlots.add(currentIndex - 1, item)
+                                                                        slotDragOffset += step
+                                                                        dragView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                                                    }
+                                                                }
+                                                            )
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Menu,
+                                                        contentDescription = "Drag to reorder",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                                Surface(
+                                                    modifier = Modifier.size(38.dp),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                ) {
+                                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                        if (appInfo?.iconBitmap != null) {
+                                                            Image(
+                                                                bitmap = appInfo.iconBitmap.asImageBitmap(),
+                                                                contentDescription = appInfo.label,
+                                                                modifier = Modifier.size(28.dp)
+                                                            )
+                                                        } else {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Add,
+                                                                contentDescription = "Add",
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(20.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        trailingContent = {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                                                contentDescription = "Select",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        },
+                                        modifier = Modifier.clickable {
+                                            slotToEdit = displayIndex
+                                            showAppPicker = true
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // APP FOLDERS SECTION
+            item {
+                SectionHeader(
+                    title = "App Folders",
+                    icon = Icons.Default.Folder,
+                    actionLabel = "Add Folder",
+                    actionIcon = Icons.Default.Add,
+                    onActionClick = {
+                        editingFolder = null
+                        isAddingFolder = true
+                    }
+                )
+            }
+
+            item {
+                if (settings.droidbarAppFolders.isEmpty()) {
+                    SettingsCardItem(position = GroupPosition.SINGLE) {
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text("No folders yet", fontWeight = FontWeight.SemiBold) },
+                            supportingContent = { Text("Tap Add Folder to group multiple apps into one Droidbar tile") },
+                            leadingContent = {
+                                CookieIconBox(
+                                    icon = Icons.Default.Folder,
+                                    isChecked = false
+                                )
+                            }
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        settings.droidbarAppFolders.forEachIndexed { index, folder ->
+                            val position = when {
+                                settings.droidbarAppFolders.size == 1 -> GroupPosition.SINGLE
+                                index == 0 -> GroupPosition.TOP
+                                index == settings.droidbarAppFolders.lastIndex -> GroupPosition.BOTTOM
                                 else -> GroupPosition.MIDDLE
                             }
-
-                            SettingsCardItem(position = position) {
+                            SettingsCardItem(position = position, isActive = true) {
                                 ListItem(
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     headlineContent = {
                                         Text(
-                                            text = appInfo?.label ?: "Slot ${slotIndex + 1}: Select App",
+                                            text = folder.name,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     },
                                     supportingContent = {
-                                        Text(
-                                            text = if (appInfo != null) "Slot ${slotIndex + 1} β€Ά Tap to change" else "Slot ${slotIndex + 1} (Empty)",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Text("${folder.packages.size} apps • Tap to edit")
                                     },
                                     leadingContent = {
-                                        Surface(
-                                            modifier = Modifier.size(38.dp),
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = MaterialTheme.colorScheme.surfaceContainerHigh
-                                        ) {
-                                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                if (appInfo?.iconBitmap != null) {
-                                                    Image(
-                                                        bitmap = appInfo.iconBitmap.asImageBitmap(),
-                                                        contentDescription = appInfo.label,
-                                                        modifier = Modifier.size(28.dp)
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Add,
-                                                        contentDescription = "Add",
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(20.dp)
+                                        CookieIconBox(
+                                            icon = Icons.Default.Folder,
+                                            isChecked = true
+                                        )
+                                    },
+                                    trailingContent = {
+                                        IconButton(
+                                            onClick = {
+                                                onUpdateSettings { s ->
+                                                    s.copy(
+                                                        droidbarAppFolders = s.droidbarAppFolders.filterNot { it.id == folder.id }
                                                     )
                                                 }
                                             }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Delete folder",
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
                                         }
                                     },
-                                    trailingContent = {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                                            contentDescription = "Select",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    },
                                     modifier = Modifier.clickable {
-                                        slotToEdit = slotIndex
-                                        showAppPicker = true
+                                        editingFolder = folder
+                                        isAddingFolder = false
                                     }
                                 )
                             }
@@ -5520,6 +6074,182 @@ fun DroidbarAppsConfigPage(
                 slotToEdit = -1
             }
         )
+    }
+
+    if (isAddingFolder || editingFolder != null) {
+        DroidbarFolderEditorSheet(
+            initialFolder = editingFolder,
+            onDismiss = {
+                isAddingFolder = false
+                editingFolder = null
+            },
+            onSave = { savedFolder ->
+                onUpdateSettings { s ->
+                    val existingIdx = s.droidbarAppFolders.indexOfFirst { it.id == savedFolder.id }
+                    val updated = if (existingIdx >= 0) {
+                        s.droidbarAppFolders.toMutableList().apply { set(existingIdx, savedFolder) }
+                    } else {
+                        s.droidbarAppFolders + savedFolder
+                    }
+                    s.copy(droidbarAppFolders = updated)
+                }
+                isAddingFolder = false
+                editingFolder = null
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DroidbarFolderEditorSheet(
+    initialFolder: com.droidbubble.app.model.DroidbarAppFolder?,
+    onDismiss: () -> Unit,
+    onSave: (com.droidbubble.app.model.DroidbarAppFolder) -> Unit
+) {
+    val context = LocalContext.current
+    var folderName by remember(initialFolder?.id) { mutableStateOf(initialFolder?.name ?: "") }
+    var selectedPackages by remember(initialFolder?.id) {
+        mutableStateOf(initialFolder?.packages?.toSet() ?: emptySet())
+    }
+    var searchQuery by remember { mutableStateOf("") }
+    var allApps by remember { mutableStateOf<List<BarAppInfo>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) {
+            MostUsedAppsHelper.getAllInstalledApps(context)
+        }
+        allApps = loaded
+        isLoading = false
+    }
+
+    val filteredApps = remember(allApps, searchQuery) {
+        if (searchQuery.isBlank()) allApps
+        else allApps.filter {
+            it.label.contains(searchQuery, ignoreCase = true) ||
+                    it.packageName.contains(searchQuery, ignoreCase = true)
+        }
+    }
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 340.dp, max = 600.dp)
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (initialFolder == null) "New App Folder" else "Edit App Folder",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Button(
+                    onClick = {
+                        val trimmed = folderName.trim()
+                        if (trimmed.isNotEmpty() && selectedPackages.isNotEmpty()) {
+                            onSave(
+                                com.droidbubble.app.model.DroidbarAppFolder(
+                                    id = initialFolder?.id ?: java.util.UUID.randomUUID().toString(),
+                                    name = trimmed,
+                                    packages = selectedPackages.toList()
+                                )
+                            )
+                        }
+                    },
+                    enabled = folderName.isNotBlank() && selectedPackages.isNotEmpty()
+                ) {
+                    Text("Save (${selectedPackages.size})")
+                }
+            }
+
+            OutlinedTextField(
+                value = folderName,
+                onValueChange = { folderName = it },
+                label = { Text("Folder name") },
+                placeholder = { Text("e.g. Social, Work, Media") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            )
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search apps...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            )
+
+            if (isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    items(filteredApps, key = { it.packageName }) { app ->
+                        val isSelected = app.packageName in selectedPackages
+                        ListItem(
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingContent = {
+                                if (app.iconBitmap != null) {
+                                    Image(
+                                        bitmap = app.iconBitmap.asImageBitmap(),
+                                        contentDescription = app.label,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
+                            },
+                            trailingContent = {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { checked ->
+                                        selectedPackages = if (checked) {
+                                            selectedPackages + app.packageName
+                                        } else {
+                                            selectedPackages - app.packageName
+                                        }
+                                    }
+                                )
+                            },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    selectedPackages = if (isSelected) {
+                                        selectedPackages - app.packageName
+                                    } else {
+                                        selectedPackages + app.packageName
+                                    }
+                                }
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

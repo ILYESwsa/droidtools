@@ -1263,7 +1263,8 @@ class IslandOverlayService : Service() {
         val density = resources.displayMetrics.density
         val realScreenHeight = getRealScreenHeight(wm)
         val initialWidth = (32 * density).toInt()
-        val initialHeight = (72 * density).toInt()
+        val handleHDp = if (currentSettings.droidbarCustomHandleEnabled) currentSettings.droidbarHandleHeightDp.coerceIn(24, 96) else 44
+        val initialHeight = ((handleHDp + 28) * density).toInt()
         val yOffsetPx = (currentSettings.droidbarYOffsetDp * density).toInt()
         val initialY = (realScreenHeight / 2) - (initialHeight / 2) + yOffsetPx
 
@@ -1363,7 +1364,8 @@ class IslandOverlayService : Service() {
             val edgeGravity = if (currentSettings.droidbarEdgeSide == "LEFT") Gravity.START else Gravity.END
             params.gravity = Gravity.TOP or edgeGravity
             params.width = (32 * density).toInt()
-            params.height = (72 * density).toInt()
+            val handleHDp = if (currentSettings.droidbarCustomHandleEnabled) currentSettings.droidbarHandleHeightDp.coerceIn(24, 96) else 44
+            params.height = ((handleHDp + 28) * density).toInt()
             params.x = 0
             val yOffsetPx = (currentSettings.droidbarYOffsetDp * density).toInt()
             params.y = (realScreenHeight / 2) - (params.height / 2) + yOffsetPx

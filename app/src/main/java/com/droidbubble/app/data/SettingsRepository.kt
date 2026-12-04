@@ -1,6 +1,7 @@
 package com.droidbubble.app.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -116,9 +117,150 @@ class SettingsRepository(private val context: Context) {
         val DROIDBAR_EDGE_SIDE = stringPreferencesKey("droidbar_edge_side")
         val DROIDBAR_LAYOUT_MODE = stringPreferencesKey("droidbar_layout_mode")
         val DROIDBAR_THREE_COLUMN_GRID_ENABLED = booleanPreferencesKey("droidbar_three_column_grid_enabled")
+        val DROIDBAR_CONTROL_ORDER = stringPreferencesKey("droidbar_control_order")
+        val DROIDBAR_CUSTOM_HANDLE_ENABLED = booleanPreferencesKey("droidbar_custom_handle_enabled")
+        val DROIDBAR_HANDLE_HEIGHT_DP = intPreferencesKey("droidbar_handle_height_dp")
+        val DROIDBAR_HANDLE_THICKNESS_DP = intPreferencesKey("droidbar_handle_thickness_dp")
+        val DROIDBAR_HANDLE_OPACITY = floatPreferencesKey("droidbar_handle_opacity")
+        val DROIDBAR_SHOW_HEADER = booleanPreferencesKey("droidbar_show_header")
+        val DROIDBAR_CUSTOM_SPACING_ENABLED = booleanPreferencesKey("droidbar_custom_spacing_enabled")
+        val DROIDBAR_ITEM_SPACING_DP = intPreferencesKey("droidbar_item_spacing_dp")
+        val DROIDBAR_PADDING_DP = intPreferencesKey("droidbar_padding_dp")
+        val DROIDBAR_CUSTOM_ACCENT_ENABLED = booleanPreferencesKey("droidbar_custom_accent_enabled")
+        val DROIDBAR_ACCENT_COLOR_ARGB = longPreferencesKey("droidbar_accent_color_argb")
+        val DROIDBAR_OUTLINE_ENABLED = booleanPreferencesKey("droidbar_outline_enabled")
+        val DROIDBAR_OUTLINE_THICKNESS_DP = floatPreferencesKey("droidbar_outline_thickness_dp")
+        val DROIDBAR_SHOW_RECENT_APPS = booleanPreferencesKey("droidbar_show_recent_apps")
+        val DROIDBAR_APP_FOLDERS = stringPreferencesKey("droidbar_app_folders")
+        val ISLAND_STACK_STYLE = stringPreferencesKey("island_stack_style")
     }
 
     val settingsFlow: Flow<IslandSettings> = context.dataStore.data.map { preferences ->
+        mapPreferencesToSettings(preferences)
+    }
+
+    suspend fun updateSettings(update: (IslandSettings) -> IslandSettings) {
+        context.dataStore.edit { preferences ->
+            val current = mapPreferencesToSettings(preferences)
+
+            val newSettings = update(current)
+
+            preferences[PreferencesKeys.IS_ENABLED] = newSettings.isEnabled
+            preferences[PreferencesKeys.WIDTH_DP] = newSettings.widthDp
+            preferences[PreferencesKeys.HEIGHT_DP] = newSettings.heightDp
+            preferences[PreferencesKeys.CORNER_RADIUS_DP] = newSettings.cornerRadiusDp
+            preferences[PreferencesKeys.TOP_OFFSET_DP] = newSettings.topOffsetDp
+            preferences[PreferencesKeys.HORIZONTAL_OFFSET_DP] = newSettings.horizontalOffsetDp
+            preferences[PreferencesKeys.IS_LEFT_CUTOUT] = newSettings.isLeftCutout
+            preferences[PreferencesKeys.IS_RIGHT_CUTOUT] = newSettings.isRightCutout
+            preferences[PreferencesKeys.IS_TEARDROP_CUTOUT] = newSettings.isTeardropCutout
+            preferences[PreferencesKeys.SHOW_OUTLINE] = newSettings.showOutline
+            preferences[PreferencesKeys.OUTLINE_COLOR_ARGB] = newSettings.outlineColorArgb
+            preferences[PreferencesKeys.OUTLINE_THICKNESS_DP] = newSettings.outlineThicknessDp
+            preferences[PreferencesKeys.EXPANDED_SCALE] = newSettings.expandedScale
+            preferences[PreferencesKeys.HAPTICS_ENABLED] = newSettings.hapticsEnabled
+            preferences[PreferencesKeys.SHOW_CALLS] = newSettings.showCalls
+            preferences[PreferencesKeys.SHOW_MEDIA] = newSettings.showMedia
+            preferences[PreferencesKeys.SHOW_NOTIFICATIONS] = newSettings.showNotifications
+            preferences[PreferencesKeys.SHOW_LIVE_PROGRESS] = newSettings.showLiveProgress
+            preferences[PreferencesKeys.SHOW_SCREEN_RECORDING] = newSettings.showScreenRecording
+            preferences[PreferencesKeys.SHOW_FLASHLIGHT] = newSettings.showFlashlight
+            preferences[PreferencesKeys.SHOW_BLUETOOTH] = newSettings.showBluetooth
+            preferences[PreferencesKeys.SHOW_CHARGING] = newSettings.showCharging
+            preferences[PreferencesKeys.SHOW_RINGER_MODE] = newSettings.showRingerMode
+            preferences[PreferencesKeys.SHOW_AIRPLANE_MODE] = newSettings.showAirplaneMode
+            preferences[PreferencesKeys.SHOW_CLIPBOARD] = newSettings.showClipboard
+            preferences[PreferencesKeys.SHOW_IN_LANDSCAPE] = newSettings.showInLandscape
+            preferences[PreferencesKeys.ANIMATION_SPEED_MULTIPLIER] = newSettings.animationSpeed
+            preferences.remove(PreferencesKeys.LEGACY_ANIMATION_SPEED)
+            preferences[PreferencesKeys.BLOCKED_PACKAGES] = newSettings.blockedPackages
+            preferences[PreferencesKeys.RESTART_ON_BOOT] = newSettings.restartOnBoot
+            preferences[PreferencesKeys.BUBBLE_EFFECT_ENABLED] = newSettings.bubbleEffectEnabled
+            preferences[PreferencesKeys.LIQUID_TOUCH_EFFECT] = newSettings.liquidTouchEffect
+            preferences[PreferencesKeys.DISMISS_MEDIA_ON_PAUSE] = newSettings.dismissMediaOnPause
+            preferences[PreferencesKeys.ALWAYS_SHOW_PILL] = newSettings.alwaysShowPill
+            preferences[PreferencesKeys.SHOW_DUAL_ACTIVITY_IN_COMPACT] = newSettings.showDualActivityInCompact
+            preferences[PreferencesKeys.SHOW_FPS] = newSettings.showFps
+            preferences[PreferencesKeys.SHOW_RAM] = newSettings.showRam
+            preferences[PreferencesKeys.SHOW_WEATHER] = newSettings.showWeather
+            preferences[PreferencesKeys.SHOW_NETWORK_SPEED] = newSettings.showNetworkSpeed
+            preferences[PreferencesKeys.SHOW_ALARM] = newSettings.showAlarm
+            preferences[PreferencesKeys.SHOW_TIMER] = newSettings.showTimer
+            preferences[PreferencesKeys.AUTO_DISMISS_NOTIFICATIONS] = newSettings.autoDismissNotifications
+            preferences[PreferencesKeys.NOTIFICATION_AUTO_DISMISS_SECONDS] = newSettings.notificationAutoDismissSeconds
+            preferences[PreferencesKeys.PERSISTENT_CHARGING] = newSettings.persistentCharging
+            preferences[PreferencesKeys.NOTIFICATION_MAX_LINES] = newSettings.notificationMaxLines
+            preferences[PreferencesKeys.WEATHER_CITY] = newSettings.weatherCity
+            preferences[PreferencesKeys.FONT_KEY] = newSettings.fontKey
+            preferences[PreferencesKeys.SWAP_ACTIVITIES_ON_SWIPE] = newSettings.swapActivitiesOnSwipe
+            preferences[PreferencesKeys.BLURRED_ALBUM_ART_BACKGROUND] = newSettings.blurredAlbumArtBackground
+            preferences[PreferencesKeys.FULL_COVER_ALBUM_ART_BACKGROUND] = newSettings.fullCoverAlbumArtBackground
+            preferences[PreferencesKeys.MEDIA_BLUR_EQUALIZER] = newSettings.mediaBlurEqualizer
+            preferences[PreferencesKeys.DESIGN_LANGUAGE] = newSettings.designLanguage.name
+            preferences[PreferencesKeys.GLASS_ENABLED] = (newSettings.designLanguage == com.droidbubble.app.model.DesignLanguage.GLASS)
+            preferences[PreferencesKeys.GLASS_OPACITY] = newSettings.glassOpacity
+            preferences[PreferencesKeys.MEDIA_WAVE_ANIMATION] = newSettings.mediaWaveAnimation
+            preferences[PreferencesKeys.SPINNING_ALBUM_ART] = newSettings.spinningAlbumArt
+            preferences[PreferencesKeys.WAVY_PROGRESS_BAR] = newSettings.wavyProgressBar
+            preferences[PreferencesKeys.SHOW_MEDIA_LYRICS] = newSettings.showMediaLyrics
+            preferences[PreferencesKeys.HIDE_ON_LOCK_SCREEN] = newSettings.hideOnLockScreen
+            preferences[PreferencesKeys.EXPAND_DAMPING] = newSettings.expandDamping
+            preferences[PreferencesKeys.EXPAND_STIFFNESS] = newSettings.expandStiffness
+            preferences[PreferencesKeys.APPEAR_DAMPING] = newSettings.appearDamping
+            preferences[PreferencesKeys.APPEAR_STIFFNESS] = newSettings.appearStiffness
+            preferences[PreferencesKeys.SPLIT_DAMPING] = newSettings.splitDamping
+            preferences[PreferencesKeys.SPLIT_STIFFNESS] = newSettings.splitStiffness
+            preferences[PreferencesKeys.FEATURE_PRIORITIES] = newSettings.featurePriorities.joinToString(",")
+            preferences[PreferencesKeys.MEDIA_CONTROL_ALIGNMENT] = newSettings.mediaControlAlignment
+            preferences[PreferencesKeys.MEDIA_LAYERS_ORDER] = newSettings.mediaLayersOrder.joinToString(",")
+            preferences[PreferencesKeys.MEDIA_CONTROLS_SCALE] = newSettings.mediaControlsScale
+            preferences[PreferencesKeys.MEDIA_LYRICS_SCALE] = newSettings.mediaLyricsScale
+            preferences[PreferencesKeys.DROIDBAR_ENABLED] = newSettings.droidbarEnabled
+            preferences[PreferencesKeys.DROIDBAR_SHOW_FLASHLIGHT] = newSettings.droidbarShowFlashlight
+            preferences[PreferencesKeys.DROIDBAR_SHOW_RING_MODE] = newSettings.droidbarShowRingMode
+            preferences[PreferencesKeys.DROIDBAR_SHOW_SCREENSHOT] = newSettings.droidbarShowScreenshot
+            preferences[PreferencesKeys.DROIDBAR_SHOW_WIFI] = newSettings.droidbarShowWifi
+            preferences[PreferencesKeys.DROIDBAR_SHOW_MOBILE_DATA] = newSettings.droidbarShowMobileData
+            preferences[PreferencesKeys.DROIDBAR_SHOW_ASSISTANT] = newSettings.droidbarShowAssistant
+            preferences[PreferencesKeys.DROIDBAR_USE_MOST_USED_APPS] = newSettings.droidbarUseMostUsedApps
+            preferences[PreferencesKeys.DROIDBAR_CUSTOM_APPS] = newSettings.droidbarCustomApps.joinToString(",")
+            preferences[PreferencesKeys.DROIDBAR_SHORTCUT_IDS] = newSettings.droidbarShortcutIds.joinToString(",")
+            preferences[PreferencesKeys.DROIDBAR_BACKGROUND_OPACITY] = newSettings.droidbarBackgroundOpacity
+            preferences[PreferencesKeys.DROIDBAR_CORNER_RADIUS_DP] = newSettings.droidbarCornerRadiusDp.coerceIn(0, 36)
+            preferences[PreferencesKeys.DROIDBAR_MAX_HEIGHT_DP] = newSettings.droidbarMaxHeightDp
+            preferences[PreferencesKeys.DROIDBAR_Y_OFFSET_DP] = newSettings.droidbarYOffsetDp
+            preferences[PreferencesKeys.DROIDBAR_HAPTICS_ENABLED] = newSettings.droidbarHapticsEnabled
+            preferences[PreferencesKeys.DROIDBAR_ELEMENT_SHAPE] = newSettings.droidbarElementShape
+            preferences[PreferencesKeys.DROIDBAR_SHOW_MEDIA_CONTROLS] = newSettings.droidbarShowMediaControls
+            preferences[PreferencesKeys.DROIDBAR_SHOW_SCREEN_LOCK] = newSettings.droidbarShowScreenLock
+            preferences[PreferencesKeys.DROIDBAR_SHOW_POWER_MENU] = newSettings.droidbarShowPowerMenu
+            preferences[PreferencesKeys.DROIDBAR_SHOW_AUTO_ROTATE] = newSettings.droidbarShowAutoRotate
+            preferences[PreferencesKeys.DROIDBAR_SHOW_DND] = newSettings.droidbarShowDnd
+            preferences[PreferencesKeys.DROIDBAR_SHOW_AIRPLANE_MODE] = newSettings.droidbarShowAirplaneMode
+            preferences[PreferencesKeys.DROIDBAR_SHOW_BLUETOOTH] = newSettings.droidbarShowBluetooth
+            preferences[PreferencesKeys.DROIDBAR_EDGE_SIDE] = newSettings.droidbarEdgeSide
+            preferences[PreferencesKeys.DROIDBAR_LAYOUT_MODE] = newSettings.droidbarLayoutMode
+            preferences[PreferencesKeys.DROIDBAR_THREE_COLUMN_GRID_ENABLED] = newSettings.droidbarThreeColumnGridEnabled
+            preferences[PreferencesKeys.DROIDBAR_CONTROL_ORDER] = newSettings.droidbarControlOrder.joinToString(",")
+            preferences[PreferencesKeys.DROIDBAR_CUSTOM_HANDLE_ENABLED] = newSettings.droidbarCustomHandleEnabled
+            preferences[PreferencesKeys.DROIDBAR_HANDLE_HEIGHT_DP] = newSettings.droidbarHandleHeightDp.coerceIn(24, 96)
+            preferences[PreferencesKeys.DROIDBAR_HANDLE_THICKNESS_DP] = newSettings.droidbarHandleThicknessDp.coerceIn(3, 12)
+            preferences[PreferencesKeys.DROIDBAR_HANDLE_OPACITY] = newSettings.droidbarHandleOpacity.coerceIn(0.15f, 1.0f)
+            preferences[PreferencesKeys.DROIDBAR_SHOW_HEADER] = newSettings.droidbarShowHeader
+            preferences[PreferencesKeys.DROIDBAR_CUSTOM_SPACING_ENABLED] = newSettings.droidbarCustomSpacingEnabled
+            preferences[PreferencesKeys.DROIDBAR_ITEM_SPACING_DP] = newSettings.droidbarItemSpacingDp.coerceIn(2, 16)
+            preferences[PreferencesKeys.DROIDBAR_PADDING_DP] = newSettings.droidbarPaddingDp.coerceIn(4, 20)
+            preferences[PreferencesKeys.DROIDBAR_CUSTOM_ACCENT_ENABLED] = newSettings.droidbarCustomAccentEnabled
+            preferences[PreferencesKeys.DROIDBAR_ACCENT_COLOR_ARGB] = newSettings.droidbarAccentColorArgb
+            preferences[PreferencesKeys.DROIDBAR_OUTLINE_ENABLED] = newSettings.droidbarOutlineEnabled
+            preferences[PreferencesKeys.DROIDBAR_OUTLINE_THICKNESS_DP] = newSettings.droidbarOutlineThicknessDp.coerceIn(0.5f, 3.5f)
+            preferences[PreferencesKeys.DROIDBAR_SHOW_RECENT_APPS] = newSettings.droidbarShowRecentApps
+            preferences[PreferencesKeys.DROIDBAR_APP_FOLDERS] = serializeDroidbarFolders(newSettings.droidbarAppFolders)
+            preferences[PreferencesKeys.ISLAND_STACK_STYLE] = newSettings.islandStackStyle.name
+        }
+    }
+
+    private fun mapPreferencesToSettings(preferences: Preferences): IslandSettings {
         val resolvedSpeed = preferences[PreferencesKeys.ANIMATION_SPEED_MULTIPLIER] ?: run {
             when (preferences[PreferencesKeys.LEGACY_ANIMATION_SPEED]) {
                 "FAST" -> 1.5f
@@ -127,7 +269,7 @@ class SettingsRepository(private val context: Context) {
             }
         }
 
-        IslandSettings(
+        return IslandSettings(
             isEnabled = preferences[PreferencesKeys.IS_ENABLED] ?: true,
             widthDp = preferences[PreferencesKeys.WIDTH_DP] ?: 180,
             heightDp = preferences[PreferencesKeys.HEIGHT_DP] ?: 36,
@@ -244,238 +386,77 @@ class SettingsRepository(private val context: Context) {
             droidbarShowBluetooth = preferences[PreferencesKeys.DROIDBAR_SHOW_BLUETOOTH] ?: false,
             droidbarEdgeSide = preferences[PreferencesKeys.DROIDBAR_EDGE_SIDE] ?: "RIGHT",
             droidbarLayoutMode = preferences[PreferencesKeys.DROIDBAR_LAYOUT_MODE] ?: "LIST",
-            droidbarThreeColumnGridEnabled = preferences[PreferencesKeys.DROIDBAR_THREE_COLUMN_GRID_ENABLED] ?: false
+            droidbarThreeColumnGridEnabled = preferences[PreferencesKeys.DROIDBAR_THREE_COLUMN_GRID_ENABLED] ?: false,
+            droidbarControlOrder = preferences[PreferencesKeys.DROIDBAR_CONTROL_ORDER]
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?.let { list ->
+                    val valid = com.droidbubble.app.model.DEFAULT_DROIDBAR_CONTROL_ORDER
+                    list.filter { it in valid } + valid.filter { it !in list }
+                } ?: com.droidbubble.app.model.DEFAULT_DROIDBAR_CONTROL_ORDER,
+            droidbarCustomHandleEnabled = preferences[PreferencesKeys.DROIDBAR_CUSTOM_HANDLE_ENABLED] ?: false,
+            droidbarHandleHeightDp = (preferences[PreferencesKeys.DROIDBAR_HANDLE_HEIGHT_DP] ?: 44).coerceIn(24, 96),
+            droidbarHandleThicknessDp = (preferences[PreferencesKeys.DROIDBAR_HANDLE_THICKNESS_DP] ?: 5).coerceIn(3, 12),
+            droidbarHandleOpacity = (preferences[PreferencesKeys.DROIDBAR_HANDLE_OPACITY] ?: 0.70f).coerceIn(0.15f, 1.0f),
+            droidbarShowHeader = preferences[PreferencesKeys.DROIDBAR_SHOW_HEADER] ?: false,
+            droidbarCustomSpacingEnabled = preferences[PreferencesKeys.DROIDBAR_CUSTOM_SPACING_ENABLED] ?: false,
+            droidbarItemSpacingDp = (preferences[PreferencesKeys.DROIDBAR_ITEM_SPACING_DP] ?: 6).coerceIn(2, 16),
+            droidbarPaddingDp = (preferences[PreferencesKeys.DROIDBAR_PADDING_DP] ?: 10).coerceIn(4, 20),
+            droidbarCustomAccentEnabled = preferences[PreferencesKeys.DROIDBAR_CUSTOM_ACCENT_ENABLED] ?: false,
+            droidbarAccentColorArgb = preferences[PreferencesKeys.DROIDBAR_ACCENT_COLOR_ARGB] ?: 0xFF64D2FFL,
+            droidbarOutlineEnabled = preferences[PreferencesKeys.DROIDBAR_OUTLINE_ENABLED] ?: false,
+            droidbarOutlineThicknessDp = (preferences[PreferencesKeys.DROIDBAR_OUTLINE_THICKNESS_DP] ?: 1.5f).coerceIn(0.5f, 3.5f),
+            droidbarShowRecentApps = preferences[PreferencesKeys.DROIDBAR_SHOW_RECENT_APPS] ?: false,
+            droidbarAppFolders = deserializeDroidbarFolders(preferences[PreferencesKeys.DROIDBAR_APP_FOLDERS]),
+            islandStackStyle = preferences[PreferencesKeys.ISLAND_STACK_STYLE]?.let {
+                try { com.droidbubble.app.model.IslandStackStyle.valueOf(it) } catch (_: Exception) { null }
+            } ?: com.droidbubble.app.model.IslandStackStyle.CLASSIC
         )
     }
 
-    suspend fun updateSettings(update: (IslandSettings) -> IslandSettings) {
-        context.dataStore.edit { preferences ->
-            val resolvedSpeed = preferences[PreferencesKeys.ANIMATION_SPEED_MULTIPLIER] ?: run {
-                when (preferences[PreferencesKeys.LEGACY_ANIMATION_SPEED]) {
-                    "FAST" -> 1.5f
-                    "SLOW" -> 0.7f
-                    else -> 0.7f
+    private fun serializeDroidbarFolders(folders: List<com.droidbubble.app.model.DroidbarAppFolder>): String {
+        if (folders.isEmpty()) return ""
+        val arr = org.json.JSONArray()
+        for (f in folders) {
+            val o = org.json.JSONObject()
+            o.put("id", f.id)
+            o.put("name", f.name)
+            val pkgs = org.json.JSONArray()
+            f.packages.forEach { pkgs.put(it) }
+            o.put("packages", pkgs)
+            arr.put(o)
+        }
+        return arr.toString()
+    }
+
+    private fun deserializeDroidbarFolders(raw: String?): List<com.droidbubble.app.model.DroidbarAppFolder> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val list = mutableListOf<com.droidbubble.app.model.DroidbarAppFolder>()
+        runCatching {
+            val arr = org.json.JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val pkgsArr = o.optJSONArray("packages")
+                val pkgs = mutableListOf<String>()
+                if (pkgsArr != null) {
+                    for (j in 0 until pkgsArr.length()) {
+                        val p = pkgsArr.optString(j)
+                        if (p.isNotBlank()) pkgs.add(p)
+                    }
+                }
+                val name = o.optString("name", "Folder")
+                if (name.isNotBlank()) {
+                    list.add(
+                        com.droidbubble.app.model.DroidbarAppFolder(
+                            id = o.optString("id", java.util.UUID.randomUUID().toString()),
+                            name = name,
+                            packages = pkgs
+                        )
+                    )
                 }
             }
-
-            val current = IslandSettings(
-                isEnabled = preferences[PreferencesKeys.IS_ENABLED] ?: true,
-                widthDp = preferences[PreferencesKeys.WIDTH_DP] ?: 180,
-                heightDp = preferences[PreferencesKeys.HEIGHT_DP] ?: 36,
-                cornerRadiusDp = preferences[PreferencesKeys.CORNER_RADIUS_DP] ?: 22,
-                topOffsetDp = preferences[PreferencesKeys.TOP_OFFSET_DP] ?: 12,
-                horizontalOffsetDp = preferences[PreferencesKeys.HORIZONTAL_OFFSET_DP] ?: 0,
-                isLeftCutout = preferences[PreferencesKeys.IS_LEFT_CUTOUT] ?: false,
-                isRightCutout = preferences[PreferencesKeys.IS_RIGHT_CUTOUT] ?: false,
-                isTeardropCutout = preferences[PreferencesKeys.IS_TEARDROP_CUTOUT] ?: false,
-                showOutline = preferences[PreferencesKeys.SHOW_OUTLINE] ?: true,
-                outlineColorArgb = preferences[PreferencesKeys.OUTLINE_COLOR_ARGB] ?: 0x33FFFFFF,
-                outlineThicknessDp = preferences[PreferencesKeys.OUTLINE_THICKNESS_DP] ?: 1.5f,
-                expandedScale = preferences[PreferencesKeys.EXPANDED_SCALE] ?: 1.1f,
-                hapticsEnabled = preferences[PreferencesKeys.HAPTICS_ENABLED] ?: true,
-                showCalls = preferences[PreferencesKeys.SHOW_CALLS] ?: true,
-                showMedia = preferences[PreferencesKeys.SHOW_MEDIA] ?: true,
-                showNotifications = preferences[PreferencesKeys.SHOW_NOTIFICATIONS] ?: false,
-                showLiveProgress = preferences[PreferencesKeys.SHOW_LIVE_PROGRESS] ?: true,
-                showScreenRecording = preferences[PreferencesKeys.SHOW_SCREEN_RECORDING] ?: true,
-            showFlashlight = preferences[PreferencesKeys.SHOW_FLASHLIGHT] ?: true,
-                showBluetooth = preferences[PreferencesKeys.SHOW_BLUETOOTH] ?: true,
-                showCharging = preferences[PreferencesKeys.SHOW_CHARGING] ?: true,
-                showRingerMode = preferences[PreferencesKeys.SHOW_RINGER_MODE] ?: true,
-            showAirplaneMode = preferences[PreferencesKeys.SHOW_AIRPLANE_MODE] ?: true,
-            showClipboard = preferences[PreferencesKeys.SHOW_CLIPBOARD] ?: true,
-                showInLandscape = preferences[PreferencesKeys.SHOW_IN_LANDSCAPE] ?: false,
-                animationSpeed = resolvedSpeed,
-                blockedPackages = preferences[PreferencesKeys.BLOCKED_PACKAGES] ?: emptySet(),
-                restartOnBoot = preferences[PreferencesKeys.RESTART_ON_BOOT] ?: true,
-                bubbleEffectEnabled = preferences[PreferencesKeys.BUBBLE_EFFECT_ENABLED] ?: true,
-                liquidTouchEffect = preferences[PreferencesKeys.LIQUID_TOUCH_EFFECT] ?: false,
-                dismissMediaOnPause = preferences[PreferencesKeys.DISMISS_MEDIA_ON_PAUSE] ?: false,
-                alwaysShowPill = preferences[PreferencesKeys.ALWAYS_SHOW_PILL] ?: false,
-                showDualActivityInCompact = preferences[PreferencesKeys.SHOW_DUAL_ACTIVITY_IN_COMPACT] ?: true,
-                showFps = preferences[PreferencesKeys.SHOW_FPS] ?: false,
-                showRam = preferences[PreferencesKeys.SHOW_RAM] ?: false,
-                showWeather = preferences[PreferencesKeys.SHOW_WEATHER] ?: false,
-                showNetworkSpeed = preferences[PreferencesKeys.SHOW_NETWORK_SPEED] ?: false,
-                    showAlarm = preferences[PreferencesKeys.SHOW_ALARM] ?: true,
-            showTimer = preferences[PreferencesKeys.SHOW_TIMER] ?: true,
-                autoDismissNotifications = preferences[PreferencesKeys.AUTO_DISMISS_NOTIFICATIONS] ?: false,
-                notificationAutoDismissSeconds = preferences[PreferencesKeys.NOTIFICATION_AUTO_DISMISS_SECONDS] ?: 3,
-                persistentCharging = preferences[PreferencesKeys.PERSISTENT_CHARGING] ?: false,
-                notificationMaxLines = preferences[PreferencesKeys.NOTIFICATION_MAX_LINES] ?: 2,
-                weatherCity = preferences[PreferencesKeys.WEATHER_CITY] ?: "",
-                fontKey = preferences[PreferencesKeys.FONT_KEY] ?: "DEFAULT",
-                swapActivitiesOnSwipe = preferences[PreferencesKeys.SWAP_ACTIVITIES_ON_SWIPE] ?: true,
-            blurredAlbumArtBackground = preferences[PreferencesKeys.BLURRED_ALBUM_ART_BACKGROUND] ?: false,
-            fullCoverAlbumArtBackground = preferences[PreferencesKeys.FULL_COVER_ALBUM_ART_BACKGROUND] ?: false,
-            mediaBlurEqualizer = preferences[PreferencesKeys.MEDIA_BLUR_EQUALIZER] ?: false,
-            designLanguage = preferences[PreferencesKeys.DESIGN_LANGUAGE]?.let {
-                try { com.droidbubble.app.model.DesignLanguage.valueOf(it) } catch (_: Exception) { null }
-            } ?: if (preferences[PreferencesKeys.GLASS_ENABLED] == true) com.droidbubble.app.model.DesignLanguage.GLASS else com.droidbubble.app.model.DesignLanguage.MATERIAL3,
-            glassEnabled = preferences[PreferencesKeys.GLASS_ENABLED] ?: false,
-            glassOpacity = preferences[PreferencesKeys.GLASS_OPACITY] ?: 25,
-            mediaWaveAnimation = preferences[PreferencesKeys.MEDIA_WAVE_ANIMATION] ?: true,
-            spinningAlbumArt = preferences[PreferencesKeys.SPINNING_ALBUM_ART] ?: false,
-            wavyProgressBar = preferences[PreferencesKeys.WAVY_PROGRESS_BAR] ?: true,
-            showMediaLyrics = preferences[PreferencesKeys.SHOW_MEDIA_LYRICS] ?: true,
-            hideOnLockScreen = preferences[PreferencesKeys.HIDE_ON_LOCK_SCREEN] ?: false,
-            expandDamping = preferences[PreferencesKeys.EXPAND_DAMPING] ?: 0.74f,
-            expandStiffness = preferences[PreferencesKeys.EXPAND_STIFFNESS] ?: 380f,
-            appearDamping = preferences[PreferencesKeys.APPEAR_DAMPING] ?: 0.6f,
-            appearStiffness = preferences[PreferencesKeys.APPEAR_STIFFNESS] ?: 280f,
-            splitDamping = preferences[PreferencesKeys.SPLIT_DAMPING] ?: 0.63f,
-            splitStiffness = preferences[PreferencesKeys.SPLIT_STIFFNESS] ?: 320f,
-                featurePriorities = preferences[PreferencesKeys.FEATURE_PRIORITIES]
-                    ?.split(",")
-                    ?.map { it.trim() }
-                    ?.filter { it.isNotBlank() }
-                    ?.let { list ->
-                        val set = list.toSet()
-                        list + DEFAULT_FEATURE_PRIORITIES.filter { it !in set }
-                    } ?: DEFAULT_FEATURE_PRIORITIES,
-                mediaControlAlignment = preferences[PreferencesKeys.MEDIA_CONTROL_ALIGNMENT] ?: "CENTER",
-                mediaLayersOrder = preferences[PreferencesKeys.MEDIA_LAYERS_ORDER]
-                    ?.split(",")
-                    ?.map { it.trim() }
-                    ?.filter { it.isNotBlank() }
-                    ?.let { list ->
-                        val set = list.toSet()
-                        list.filter { it in DEFAULT_MEDIA_LAYERS } + DEFAULT_MEDIA_LAYERS.filter { it !in set }
-                    } ?: DEFAULT_MEDIA_LAYERS,
-                mediaControlsScale = preferences[PreferencesKeys.MEDIA_CONTROLS_SCALE] ?: 1.0f,
-                mediaLyricsScale = preferences[PreferencesKeys.MEDIA_LYRICS_SCALE] ?: 1.0f,
-                droidbarEnabled = preferences[PreferencesKeys.DROIDBAR_ENABLED] ?: false,
-            droidbarShowFlashlight = preferences[PreferencesKeys.DROIDBAR_SHOW_FLASHLIGHT] ?: true,
-            droidbarShowRingMode = preferences[PreferencesKeys.DROIDBAR_SHOW_RING_MODE] ?: true,
-            droidbarShowScreenshot = preferences[PreferencesKeys.DROIDBAR_SHOW_SCREENSHOT] ?: true,
-            droidbarShowWifi = preferences[PreferencesKeys.DROIDBAR_SHOW_WIFI] ?: true,
-            droidbarShowMobileData = preferences[PreferencesKeys.DROIDBAR_SHOW_MOBILE_DATA] ?: true,
-            droidbarShowAssistant = preferences[PreferencesKeys.DROIDBAR_SHOW_ASSISTANT] ?: true,
-            droidbarUseMostUsedApps = preferences[PreferencesKeys.DROIDBAR_USE_MOST_USED_APPS] ?: true,
-            droidbarCustomApps = preferences[PreferencesKeys.DROIDBAR_CUSTOM_APPS]
-                ?.split(",")
-                ?.map { it.trim() }
-                ?.filter { it.isNotBlank() } ?: emptyList(),
-            droidbarShortcutIds = preferences[PreferencesKeys.DROIDBAR_SHORTCUT_IDS]
-                ?.split(",")
-                ?.map { it.trim() }
-                ?.filter { it.isNotBlank() } ?: emptyList(),
-            droidbarBackgroundOpacity = preferences[PreferencesKeys.DROIDBAR_BACKGROUND_OPACITY] ?: 1.0f,
-            droidbarCornerRadiusDp = (preferences[PreferencesKeys.DROIDBAR_CORNER_RADIUS_DP] ?: 26).coerceIn(0, 36),
-            droidbarMaxHeightDp = preferences[PreferencesKeys.DROIDBAR_MAX_HEIGHT_DP] ?: 600,
-            droidbarYOffsetDp = preferences[PreferencesKeys.DROIDBAR_Y_OFFSET_DP] ?: 0,
-            droidbarHapticsEnabled = preferences[PreferencesKeys.DROIDBAR_HAPTICS_ENABLED] ?: true,
-            droidbarElementShape = preferences[PreferencesKeys.DROIDBAR_ELEMENT_SHAPE] ?: "COOKIE",
-            droidbarShowMediaControls = preferences[PreferencesKeys.DROIDBAR_SHOW_MEDIA_CONTROLS] ?: false,
-            droidbarShowScreenLock = preferences[PreferencesKeys.DROIDBAR_SHOW_SCREEN_LOCK] ?: false,
-            droidbarShowPowerMenu = preferences[PreferencesKeys.DROIDBAR_SHOW_POWER_MENU] ?: false,
-            droidbarShowAutoRotate = preferences[PreferencesKeys.DROIDBAR_SHOW_AUTO_ROTATE] ?: false,
-            droidbarShowDnd = preferences[PreferencesKeys.DROIDBAR_SHOW_DND] ?: false,
-            droidbarShowAirplaneMode = preferences[PreferencesKeys.DROIDBAR_SHOW_AIRPLANE_MODE] ?: false,
-            droidbarShowBluetooth = preferences[PreferencesKeys.DROIDBAR_SHOW_BLUETOOTH] ?: false,
-            droidbarEdgeSide = preferences[PreferencesKeys.DROIDBAR_EDGE_SIDE] ?: "RIGHT",
-            droidbarLayoutMode = preferences[PreferencesKeys.DROIDBAR_LAYOUT_MODE] ?: "LIST",
-            droidbarThreeColumnGridEnabled = preferences[PreferencesKeys.DROIDBAR_THREE_COLUMN_GRID_ENABLED] ?: false
-            )
-
-            val newSettings = update(current)
-
-            preferences[PreferencesKeys.IS_ENABLED] = newSettings.isEnabled
-            preferences[PreferencesKeys.WIDTH_DP] = newSettings.widthDp
-            preferences[PreferencesKeys.HEIGHT_DP] = newSettings.heightDp
-            preferences[PreferencesKeys.CORNER_RADIUS_DP] = newSettings.cornerRadiusDp
-            preferences[PreferencesKeys.TOP_OFFSET_DP] = newSettings.topOffsetDp
-            preferences[PreferencesKeys.HORIZONTAL_OFFSET_DP] = newSettings.horizontalOffsetDp
-            preferences[PreferencesKeys.IS_LEFT_CUTOUT] = newSettings.isLeftCutout
-            preferences[PreferencesKeys.IS_RIGHT_CUTOUT] = newSettings.isRightCutout
-            preferences[PreferencesKeys.IS_TEARDROP_CUTOUT] = newSettings.isTeardropCutout
-            preferences[PreferencesKeys.SHOW_OUTLINE] = newSettings.showOutline
-            preferences[PreferencesKeys.OUTLINE_COLOR_ARGB] = newSettings.outlineColorArgb
-            preferences[PreferencesKeys.OUTLINE_THICKNESS_DP] = newSettings.outlineThicknessDp
-            preferences[PreferencesKeys.EXPANDED_SCALE] = newSettings.expandedScale
-            preferences[PreferencesKeys.HAPTICS_ENABLED] = newSettings.hapticsEnabled
-            preferences[PreferencesKeys.SHOW_CALLS] = newSettings.showCalls
-            preferences[PreferencesKeys.SHOW_MEDIA] = newSettings.showMedia
-            preferences[PreferencesKeys.SHOW_NOTIFICATIONS] = newSettings.showNotifications
-            preferences[PreferencesKeys.SHOW_LIVE_PROGRESS] = newSettings.showLiveProgress
-            preferences[PreferencesKeys.SHOW_SCREEN_RECORDING] = newSettings.showScreenRecording
-            preferences[PreferencesKeys.SHOW_FLASHLIGHT] = newSettings.showFlashlight
-            preferences[PreferencesKeys.SHOW_BLUETOOTH] = newSettings.showBluetooth
-            preferences[PreferencesKeys.SHOW_CHARGING] = newSettings.showCharging
-            preferences[PreferencesKeys.SHOW_RINGER_MODE] = newSettings.showRingerMode
-            preferences[PreferencesKeys.SHOW_AIRPLANE_MODE] = newSettings.showAirplaneMode
-            preferences[PreferencesKeys.SHOW_CLIPBOARD] = newSettings.showClipboard
-            preferences[PreferencesKeys.SHOW_IN_LANDSCAPE] = newSettings.showInLandscape
-            preferences[PreferencesKeys.ANIMATION_SPEED_MULTIPLIER] = newSettings.animationSpeed
-            preferences.remove(PreferencesKeys.LEGACY_ANIMATION_SPEED)
-            preferences[PreferencesKeys.BLOCKED_PACKAGES] = newSettings.blockedPackages
-            preferences[PreferencesKeys.RESTART_ON_BOOT] = newSettings.restartOnBoot
-            preferences[PreferencesKeys.BUBBLE_EFFECT_ENABLED] = newSettings.bubbleEffectEnabled
-            preferences[PreferencesKeys.LIQUID_TOUCH_EFFECT] = newSettings.liquidTouchEffect
-            preferences[PreferencesKeys.DISMISS_MEDIA_ON_PAUSE] = newSettings.dismissMediaOnPause
-            preferences[PreferencesKeys.ALWAYS_SHOW_PILL] = newSettings.alwaysShowPill
-            preferences[PreferencesKeys.SHOW_DUAL_ACTIVITY_IN_COMPACT] = newSettings.showDualActivityInCompact
-            preferences[PreferencesKeys.SHOW_FPS] = newSettings.showFps
-            preferences[PreferencesKeys.SHOW_RAM] = newSettings.showRam
-            preferences[PreferencesKeys.SHOW_WEATHER] = newSettings.showWeather
-            preferences[PreferencesKeys.SHOW_NETWORK_SPEED] = newSettings.showNetworkSpeed
-            preferences[PreferencesKeys.SHOW_ALARM] = newSettings.showAlarm
-            preferences[PreferencesKeys.SHOW_TIMER] = newSettings.showTimer
-            preferences[PreferencesKeys.AUTO_DISMISS_NOTIFICATIONS] = newSettings.autoDismissNotifications
-            preferences[PreferencesKeys.NOTIFICATION_AUTO_DISMISS_SECONDS] = newSettings.notificationAutoDismissSeconds
-            preferences[PreferencesKeys.PERSISTENT_CHARGING] = newSettings.persistentCharging
-            preferences[PreferencesKeys.NOTIFICATION_MAX_LINES] = newSettings.notificationMaxLines
-            preferences[PreferencesKeys.WEATHER_CITY] = newSettings.weatherCity
-            preferences[PreferencesKeys.FONT_KEY] = newSettings.fontKey
-            preferences[PreferencesKeys.SWAP_ACTIVITIES_ON_SWIPE] = newSettings.swapActivitiesOnSwipe
-            preferences[PreferencesKeys.BLURRED_ALBUM_ART_BACKGROUND] = newSettings.blurredAlbumArtBackground
-            preferences[PreferencesKeys.FULL_COVER_ALBUM_ART_BACKGROUND] = newSettings.fullCoverAlbumArtBackground
-            preferences[PreferencesKeys.MEDIA_BLUR_EQUALIZER] = newSettings.mediaBlurEqualizer
-            preferences[PreferencesKeys.DESIGN_LANGUAGE] = newSettings.designLanguage.name
-            preferences[PreferencesKeys.GLASS_ENABLED] = (newSettings.designLanguage == com.droidbubble.app.model.DesignLanguage.GLASS)
-            preferences[PreferencesKeys.GLASS_OPACITY] = newSettings.glassOpacity
-            preferences[PreferencesKeys.MEDIA_WAVE_ANIMATION] = newSettings.mediaWaveAnimation
-            preferences[PreferencesKeys.SPINNING_ALBUM_ART] = newSettings.spinningAlbumArt
-            preferences[PreferencesKeys.WAVY_PROGRESS_BAR] = newSettings.wavyProgressBar
-            preferences[PreferencesKeys.SHOW_MEDIA_LYRICS] = newSettings.showMediaLyrics
-            preferences[PreferencesKeys.HIDE_ON_LOCK_SCREEN] = newSettings.hideOnLockScreen
-            preferences[PreferencesKeys.EXPAND_DAMPING] = newSettings.expandDamping
-            preferences[PreferencesKeys.EXPAND_STIFFNESS] = newSettings.expandStiffness
-            preferences[PreferencesKeys.APPEAR_DAMPING] = newSettings.appearDamping
-            preferences[PreferencesKeys.APPEAR_STIFFNESS] = newSettings.appearStiffness
-            preferences[PreferencesKeys.SPLIT_DAMPING] = newSettings.splitDamping
-            preferences[PreferencesKeys.SPLIT_STIFFNESS] = newSettings.splitStiffness
-            preferences[PreferencesKeys.FEATURE_PRIORITIES] = newSettings.featurePriorities.joinToString(",")
-            preferences[PreferencesKeys.MEDIA_CONTROL_ALIGNMENT] = newSettings.mediaControlAlignment
-            preferences[PreferencesKeys.MEDIA_LAYERS_ORDER] = newSettings.mediaLayersOrder.joinToString(",")
-            preferences[PreferencesKeys.MEDIA_CONTROLS_SCALE] = newSettings.mediaControlsScale
-            preferences[PreferencesKeys.MEDIA_LYRICS_SCALE] = newSettings.mediaLyricsScale
-            preferences[PreferencesKeys.DROIDBAR_ENABLED] = newSettings.droidbarEnabled
-            preferences[PreferencesKeys.DROIDBAR_SHOW_FLASHLIGHT] = newSettings.droidbarShowFlashlight
-            preferences[PreferencesKeys.DROIDBAR_SHOW_RING_MODE] = newSettings.droidbarShowRingMode
-            preferences[PreferencesKeys.DROIDBAR_SHOW_SCREENSHOT] = newSettings.droidbarShowScreenshot
-            preferences[PreferencesKeys.DROIDBAR_SHOW_WIFI] = newSettings.droidbarShowWifi
-            preferences[PreferencesKeys.DROIDBAR_SHOW_MOBILE_DATA] = newSettings.droidbarShowMobileData
-            preferences[PreferencesKeys.DROIDBAR_SHOW_ASSISTANT] = newSettings.droidbarShowAssistant
-            preferences[PreferencesKeys.DROIDBAR_USE_MOST_USED_APPS] = newSettings.droidbarUseMostUsedApps
-            preferences[PreferencesKeys.DROIDBAR_CUSTOM_APPS] = newSettings.droidbarCustomApps.joinToString(",")
-            preferences[PreferencesKeys.DROIDBAR_SHORTCUT_IDS] = newSettings.droidbarShortcutIds.joinToString(",")
-            preferences[PreferencesKeys.DROIDBAR_BACKGROUND_OPACITY] = newSettings.droidbarBackgroundOpacity
-            preferences[PreferencesKeys.DROIDBAR_CORNER_RADIUS_DP] = newSettings.droidbarCornerRadiusDp.coerceIn(0, 36)
-            preferences[PreferencesKeys.DROIDBAR_MAX_HEIGHT_DP] = newSettings.droidbarMaxHeightDp
-            preferences[PreferencesKeys.DROIDBAR_Y_OFFSET_DP] = newSettings.droidbarYOffsetDp
-            preferences[PreferencesKeys.DROIDBAR_HAPTICS_ENABLED] = newSettings.droidbarHapticsEnabled
-            preferences[PreferencesKeys.DROIDBAR_ELEMENT_SHAPE] = newSettings.droidbarElementShape
-            preferences[PreferencesKeys.DROIDBAR_SHOW_MEDIA_CONTROLS] = newSettings.droidbarShowMediaControls
-            preferences[PreferencesKeys.DROIDBAR_SHOW_SCREEN_LOCK] = newSettings.droidbarShowScreenLock
-            preferences[PreferencesKeys.DROIDBAR_SHOW_POWER_MENU] = newSettings.droidbarShowPowerMenu
-            preferences[PreferencesKeys.DROIDBAR_SHOW_AUTO_ROTATE] = newSettings.droidbarShowAutoRotate
-            preferences[PreferencesKeys.DROIDBAR_SHOW_DND] = newSettings.droidbarShowDnd
-            preferences[PreferencesKeys.DROIDBAR_SHOW_AIRPLANE_MODE] = newSettings.droidbarShowAirplaneMode
-            preferences[PreferencesKeys.DROIDBAR_SHOW_BLUETOOTH] = newSettings.droidbarShowBluetooth
-            preferences[PreferencesKeys.DROIDBAR_EDGE_SIDE] = newSettings.droidbarEdgeSide
-            preferences[PreferencesKeys.DROIDBAR_LAYOUT_MODE] = newSettings.droidbarLayoutMode
-            preferences[PreferencesKeys.DROIDBAR_THREE_COLUMN_GRID_ENABLED] = newSettings.droidbarThreeColumnGridEnabled
         }
+        return list
     }
 }

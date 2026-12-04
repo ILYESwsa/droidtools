@@ -25,6 +25,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AirplanemodeActive
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Bluetooth
@@ -64,6 +66,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +96,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.droidbubble.app.R
 import com.droidbubble.app.island.IslandStateManager
 import com.droidbubble.app.island.M3CloverShape
@@ -260,8 +264,26 @@ fun DroidbarOverlay(
         }
     }
 
+    var recentApps by remember { mutableStateOf<List<BarAppInfo>>(emptyList()) }
+    var openFolderId by remember { mutableStateOf<String?>(null) }
+    var folderAppsMap by remember { mutableStateOf<Map<String, List<BarAppInfo>>>(emptyMap()) }
+    var headerClock by remember { mutableStateOf("") }
+    var headerBatteryPct by remember { mutableIntStateOf(100) }
+
     LaunchedEffect(settings.droidbarUseMostUsedApps, settings.droidbarCustomApps) {
         apps = loadApps()
+    }
+
+    LaunchedEffect(settings.droidbarAppFolders) {
+        if (settings.droidbarAppFolders.isEmpty()) {
+            folderAppsMap = emptyMap()
+        } else {
+            folderAppsMap = withContext(Dispatchers.IO) {
+                settings.droidbarAppFolders.associate { folder ->
+                    folder.id to MostUsedAppsHelper.getAppsByPackages(context, folder.packages)
+                }
+            }
+        }
     }
 
     // Animate expand and collapse smoothly with single Animatable
@@ -269,10 +291,23 @@ fun DroidbarOverlay(
         if (isExpanded) {
             isWindowExpanded = true
             onExpandChanged(true)
+            if (settings.droidbarShowHeader) {
+                headerClock = android.text.format.DateFormat.format("HH:mm", System.currentTimeMillis()).toString()
+                val bm = context.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+                headerBatteryPct = bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)?.coerceIn(0, 100) ?: 100
+            }
             launch {
                 val refreshed = loadApps()
                 if (refreshed.isNotEmpty()) {
                     apps = refreshed
+                }
+                if (settings.droidbarShowRecentApps) {
+                    val exclude = refreshed.map { it.packageName }.toSet()
+                    recentApps = withContext(Dispatchers.IO) {
+                        MostUsedAppsHelper.getRecentApps(context, limit = 4, excludePackages = exclude)
+                    }
+                } else {
+                    recentApps = emptyList()
                 }
             }
             animProgress.animateTo(
@@ -283,6 +318,7 @@ fun DroidbarOverlay(
                 )
             )
         } else {
+            openFolderId = null
             animProgress.animateTo(
                 targetValue = 0f,
                 animationSpec = tween(
@@ -320,23 +356,36 @@ fun DroidbarOverlay(
     val hasControls = controlCount > 0
     val shortcutCount = droidbarShortcuts.size
     val hasShortcuts = shortcutCount > 0
-    val appCount = apps.size
+    val folderCount = settings.droidbarAppFolders.count { it.packages.isNotEmpty() }
+    val appCount = apps.size + folderCount
+    val recentCount = if (settings.droidbarShowRecentApps) recentApps.size else 0
     val hasApps = appCount > 0
-    val dividerCount = (if (hasControls && (hasShortcuts || hasApps)) 1 else 0) +
-            (if (hasShortcuts && hasApps) 1 else 0)
+    val hasRecent = recentCount > 0
+    val dividerCount = (if (hasControls && (hasShortcuts || hasApps || hasRecent)) 1 else 0) +
+            (if (hasShortcuts && (hasApps || hasRecent)) 1 else 0) +
+            (if (hasApps && hasRecent) 1 else 0)
+
+    val itemSpacing = if (settings.droidbarCustomSpacingEnabled) settings.droidbarItemSpacingDp.coerceIn(2, 16).dp else 6.dp
+    val barPadding = if (settings.droidbarCustomSpacingEnabled) settings.droidbarPaddingDp.coerceIn(4, 20).dp else 10.dp
+    val headerExtraHeight = if (settings.droidbarShowHeader && resolvedLayoutMode != "HORIZONTAL") 32.dp else 0.dp
+
+    val handleW = if (settings.droidbarCustomHandleEnabled) settings.droidbarHandleThicknessDp.coerceIn(3, 12).dp else 5.dp
+    val handleH = if (settings.droidbarCustomHandleEnabled) settings.droidbarHandleHeightDp.coerceIn(24, 96).dp else 44.dp
+    val handleAlpha = if (settings.droidbarCustomHandleEnabled) settings.droidbarHandleOpacity.coerceIn(0.15f, 1.0f) else 0.70f
 
     val maxAvailableHeight = (configuration.screenHeightDp - 64).dp.coerceAtLeast(180.dp)
     val maxAvailableWidth = (configuration.screenWidthDp - 32).dp.coerceAtLeast(180.dp)
     val configuredMaxHeight = settings.droidbarMaxHeightDp.dp
 
+    val cellStep = 44.dp + itemSpacing
     val targetExpandedWidth = when (resolvedLayoutMode) {
-        "GRID_2" -> 122.dp
-        "GRID_3" -> 174.dp
+        "GRID_2" -> (barPadding * 2) + (44.dp * 2) + itemSpacing + 8.dp
+        "GRID_3" -> (barPadding * 2) + (44.dp * 3) + (itemSpacing * 2) + 8.dp
         "HORIZONTAL" -> {
-            val total = (controlCount + shortcutCount + appCount).coerceAtLeast(1)
-            ((total * 50) + (dividerCount * 10) + 24).dp.coerceIn(80.dp, maxAvailableWidth)
+            val total = (controlCount + shortcutCount + appCount + recentCount).coerceAtLeast(1)
+            ((barPadding * 2) + (cellStep * total) + (dividerCount * 10).dp + 4.dp).coerceIn(80.dp, maxAvailableWidth)
         }
-        else -> 68.dp
+        else -> (barPadding * 2) + 48.dp
     }
 
     val targetExpandedHeight = when (resolvedLayoutMode) {
@@ -345,21 +394,22 @@ fun DroidbarOverlay(
             val cRows = if (controlCount > 0) (controlCount + cols - 1) / cols else 0
             val sRows = if (shortcutCount > 0) (shortcutCount + cols - 1) / cols else 0
             val aRows = if (appCount > 0) (appCount + cols - 1) / cols else 0
-            val totalRows = (cRows + sRows + aRows).coerceAtLeast(1)
-            ((totalRows * 50) + (dividerCount * 14) + 24).dp.coerceAtLeast(80.dp)
+            val rRows = if (recentCount > 0) (recentCount + cols - 1) / cols else 0
+            val totalRows = (cRows + sRows + aRows + rRows).coerceAtLeast(1)
+            ((barPadding * 2) + headerExtraHeight + (cellStep * totalRows) + (dividerCount * 14).dp + 4.dp).coerceAtLeast(80.dp)
         }
-        "HORIZONTAL" -> 68.dp
+        "HORIZONTAL" -> (barPadding * 2) + 48.dp
         else -> {
-            val total = controlCount + shortcutCount + appCount
-            ((total * 48) + (dividerCount * 14) + 24).dp.coerceAtLeast(80.dp)
+            val total = controlCount + shortcutCount + appCount + recentCount
+            ((barPadding * 2) + headerExtraHeight + (cellStep * total) + (dividerCount * 14).dp + 4.dp).coerceAtLeast(80.dp)
         }
     }
     val finalExpandedHeight = targetExpandedHeight.coerceAtMost(configuredMaxHeight).coerceAtMost(maxAvailableHeight)
 
     val progress = animProgress.value.coerceIn(0f, 1.25f)
 
-    val barWidth = (5.dp + (targetExpandedWidth - 5.dp) * progress).coerceAtLeast(5.dp)
-    val barHeight = (44.dp + (finalExpandedHeight - 44.dp) * progress).coerceAtLeast(44.dp)
+    val barWidth = (handleW + (targetExpandedWidth - handleW) * progress).coerceAtLeast(handleW)
+    val barHeight = (handleH + (finalExpandedHeight - handleH) * progress).coerceAtLeast(handleH)
     val endMargin = (8.dp * progress).coerceAtLeast(0.dp)
 
     // Smooth corner radius interpolation to eliminate corners sharpening before collapse
@@ -415,8 +465,11 @@ fun DroidbarOverlay(
         )
 
         val yOffsetDp = if (isWindowExpanded) settings.droidbarYOffsetDp.dp else 0.dp
+        val customAccentColor = if (settings.droidbarCustomAccentEnabled) {
+            Color(settings.droidbarAccentColorArgb.toInt())
+        } else null
 
-        // The Droidbar surface: customizable opacity, NO outline, smooth collapse and bounce expand
+        // The Droidbar surface: customizable opacity, optional outline, smooth collapse and bounce expand
         Box(
             modifier = Modifier
                 .offset(y = yOffsetDp)
@@ -432,6 +485,15 @@ fun DroidbarOverlay(
                     shadowElevation = (if (isExpanded) 12.dp else 4.dp).toPx()
                 }
                 .background(Color.Black.copy(alpha = settings.droidbarBackgroundOpacity.coerceIn(0f, 1f)))
+                .then(
+                    if (settings.droidbarOutlineEnabled && isExpanded) {
+                        Modifier.border(
+                            width = settings.droidbarOutlineThicknessDp.coerceIn(0.5f, 3.5f).dp,
+                            color = (customAccentColor ?: Color.White).copy(alpha = 0.45f),
+                            shape = currentShape
+                        )
+                    } else Modifier
+                )
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() }
@@ -447,10 +509,10 @@ fun DroidbarOverlay(
                 // Subtle white edge indicator stripe inside the black edge bar for visibility
                 Box(
                     modifier = Modifier
-                        .width(2.5.dp)
-                        .height(26.dp)
-                        .clip(RoundedCornerShape(1.5.dp))
-                        .background(Color.White.copy(alpha = 0.70f))
+                        .width((handleW * 0.5f).coerceAtLeast(2.dp))
+                        .height((handleH * 0.6f).coerceAtLeast(14.dp))
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color.White.copy(alpha = handleAlpha))
                 )
             } else if (isExpanded || contentAlpha > 0.02f) {
                 val scrollState = rememberScrollState()
@@ -524,347 +586,365 @@ fun DroidbarOverlay(
                     }
 
                     val controlTiles = mutableListOf<@Composable () -> Unit>()
-                    if (settings.droidbarShowFlashlight) {
-                        controlTiles.add {
-                            DroidbarControlTile(
-                                icon = if (isFlashlightOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
-                                contentDescription = "Flashlight",
-                                isActive = isFlashlightOn,
-                                shape = elementShape,
-                                bounceScale = flashlightBounceScale,
-                                onClick = {
-                                    triggerFlashlightBounce()
-                                    performTapHaptic()
-                                    toggleFlashlight(context)
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowRingMode) {
-                        val isVibrate = currentRingerMode == AudioManager.RINGER_MODE_VIBRATE
-                        controlTiles.add {
-                            DroidbarControlTile(
-                                icon = if (isVibrate) Icons.Default.Vibration else Icons.Default.NotificationsActive,
-                                contentDescription = if (isVibrate) "Vibrate" else "Ring",
-                                isActive = isVibrate,
-                                shape = elementShape,
-                                bounceScale = ringerBounceScale,
-                                onClick = {
-                                    triggerRingerBounce()
-                                    performTapHaptic()
-                                    toggleRingVibrateMode(context) { newMode -> currentRingerMode = newMode }
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowScreenshot) {
-                        controlTiles.add {
-                            DroidbarControlTile(
-                                icon = Icons.Default.Screenshot,
-                                contentDescription = "Screenshot",
-                                isActive = false,
-                                shape = elementShape,
-                                bounceScale = screenshotBounceScale,
-                                onClick = {
-                                    triggerScreenshotBounce()
-                                    performTapHaptic()
-                                    isExpanded = false
-                                    coroutineScope.launch {
-                                        delay(180L)
-                                        IslandAccessibilityService.instance?.performGlobalAction(
-                                            AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowWifi) {
-                        controlTiles.add {
-                            DroidbarControlTile(
-                                icon = Icons.Default.Wifi,
-                                contentDescription = "Wi-Fi",
-                                isActive = isWifiEnabled,
-                                shape = elementShape,
-                                bounceScale = wifiBounceScale,
-                                onClick = {
-                                    triggerWifiBounce()
-                                    performTapHaptic()
-                                    isExpanded = false
-                                    toggleOrOpenWifi(context)
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowMobileData) {
-                        controlTiles.add {
-                            DroidbarControlTile(
-                                icon = Icons.Default.SignalCellularAlt,
-                                contentDescription = "Mobile Data",
-                                isActive = isMobileDataActive,
-                                shape = elementShape,
-                                bounceScale = mobileDataBounceScale,
-                                onClick = {
-                                    triggerMobileDataBounce()
-                                    performTapHaptic()
-                                    isExpanded = false
-                                    openMobileDataPanel(context)
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowAssistant) {
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            Surface(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .graphicsLayer {
-                                        scaleX = bScale
-                                        scaleY = bScale
-                                    },
-                                shape = elementShape,
-                                color = Color(0xFF262628),
-                                contentColor = Color.White,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    isExpanded = false
-                                    launchDefaultAssistant(context)
-                                }
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_assistant_mic),
-                                        contentDescription = "Assistant",
-                                        modifier = Modifier.size(22.dp)
+                    val orderedControlKeys = (settings.droidbarControlOrder + com.droidbubble.app.model.DEFAULT_DROIDBAR_CONTROL_ORDER).distinct()
+                    for (controlKey in orderedControlKeys) {
+                        when (controlKey) {
+                            "FLASHLIGHT" -> if (settings.droidbarShowFlashlight) {
+                                controlTiles.add {
+                                    DroidbarControlTile(
+                                        icon = if (isFlashlightOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
+                                        contentDescription = "Flashlight",
+                                        isActive = isFlashlightOn,
+                                        shape = elementShape,
+                                        bounceScale = flashlightBounceScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerFlashlightBounce()
+                                            performTapHaptic()
+                                            toggleFlashlight(context)
+                                        }
                                     )
                                 }
                             }
-                        }
-                    }
-                    if (settings.droidbarShowMediaControls) {
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            DroidbarControlTile(
-                                icon = if (isMediaPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = "Play/Pause",
-                                isActive = isMediaPlaying,
-                                shape = elementShape,
-                                bounceScale = bScale,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    if (IslandStateManager.onPlayPause != null) {
-                                        IslandStateManager.onPlayPause?.invoke()
-                                    } else {
-                                        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                                        am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
-                                        am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
-                                    }
-                                }
-                            )
-                        }
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            DroidbarControlTile(
-                                icon = Icons.Default.SkipNext,
-                                contentDescription = "Next Track",
-                                isActive = false,
-                                shape = elementShape,
-                                bounceScale = bScale,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    if (IslandStateManager.onSkipNext != null) {
-                                        IslandStateManager.onSkipNext?.invoke()
-                                    } else {
-                                        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                                        am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT))
-                                        am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT))
-                                    }
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowScreenLock) {
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            DroidbarControlTile(
-                                icon = Icons.Default.Lock,
-                                contentDescription = "Lock Screen",
-                                isActive = false,
-                                shape = elementShape,
-                                bounceScale = bScale,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    isExpanded = false
-                                    coroutineScope.launch {
-                                        delay(140L)
-                                        IslandAccessibilityService.instance?.performGlobalAction(
-                                            AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowPowerMenu) {
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            DroidbarControlTile(
-                                icon = Icons.Default.PowerSettingsNew,
-                                contentDescription = "Power Menu",
-                                isActive = false,
-                                shape = elementShape,
-                                bounceScale = bScale,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    isExpanded = false
-                                    coroutineScope.launch {
-                                        delay(140L)
-                                        IslandAccessibilityService.instance?.performGlobalAction(
-                                            AccessibilityService.GLOBAL_ACTION_POWER_DIALOG
-                                        )
-                                    }
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowAutoRotate) {
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            DroidbarControlTile(
-                                icon = Icons.Default.ScreenRotation,
-                                contentDescription = "Auto-Rotate",
-                                isActive = isAutoRotateOn,
-                                shape = elementShape,
-                                bounceScale = bScale,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    if (Settings.System.canWrite(context)) {
-                                        val next = !isAutoRotateOn
-                                        runCatching {
-                                            Settings.System.putInt(
-                                                context.contentResolver,
-                                                Settings.System.ACCELEROMETER_ROTATION,
-                                                if (next) 1 else 0
-                                            )
-                                            isAutoRotateOn = next
+                            "RING_MODE" -> if (settings.droidbarShowRingMode) {
+                                val isVibrate = currentRingerMode == AudioManager.RINGER_MODE_VIBRATE
+                                controlTiles.add {
+                                    DroidbarControlTile(
+                                        icon = if (isVibrate) Icons.Default.Vibration else Icons.Default.NotificationsActive,
+                                        contentDescription = if (isVibrate) "Vibrate" else "Ring",
+                                        isActive = isVibrate,
+                                        shape = elementShape,
+                                        bounceScale = ringerBounceScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerRingerBounce()
+                                            performTapHaptic()
+                                            toggleRingVibrateMode(context) { newMode -> currentRingerMode = newMode }
                                         }
-                                    } else {
-                                        isExpanded = false
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                                                    data = Uri.parse("package:${context.packageName}")
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
-                                            )
-                                        }
-                                    }
+                                    )
                                 }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowDnd) {
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            DroidbarControlTile(
-                                icon = Icons.Default.DoNotDisturbOn,
-                                contentDescription = "Do Not Disturb",
-                                isActive = isDndOn,
-                                shape = elementShape,
-                                bounceScale = bScale,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                                    if (nm != null && nm.isNotificationPolicyAccessGranted) {
-                                        val next = !isDndOn
-                                        runCatching {
-                                            nm.setInterruptionFilter(
-                                                if (next) NotificationManager.INTERRUPTION_FILTER_PRIORITY
-                                                else NotificationManager.INTERRUPTION_FILTER_ALL
-                                            )
-                                            isDndOn = next
-                                        }
-                                    } else {
-                                        isExpanded = false
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowAirplaneMode) {
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            DroidbarControlTile(
-                                icon = Icons.Default.AirplanemodeActive,
-                                contentDescription = "Aeroplane Mode",
-                                isActive = false,
-                                shape = elementShape,
-                                bounceScale = bScale,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    isExpanded = false
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).apply {
-                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            "SCREENSHOT" -> if (settings.droidbarShowScreenshot) {
+                                controlTiles.add {
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.Screenshot,
+                                        contentDescription = "Screenshot",
+                                        isActive = false,
+                                        shape = elementShape,
+                                        bounceScale = screenshotBounceScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerScreenshotBounce()
+                                            performTapHaptic()
+                                            isExpanded = false
+                                            coroutineScope.launch {
+                                                delay(180L)
+                                                IslandAccessibilityService.instance?.performGlobalAction(
+                                                    AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT
+                                                )
                                             }
-                                        )
-                                    }
+                                        }
+                                    )
                                 }
-                            )
-                        }
-                    }
-                    if (settings.droidbarShowBluetooth) {
-                        controlTiles.add {
-                            val (bScale, triggerB) = rememberBounceScale()
-                            DroidbarControlTile(
-                                icon = Icons.Default.Bluetooth,
-                                contentDescription = "Bluetooth",
-                                isActive = isBluetoothOn,
-                                shape = elementShape,
-                                bounceScale = bScale,
-                                onClick = {
-                                    triggerB()
-                                    performTapHaptic()
-                                    @Suppress("DEPRECATION")
-                                    val bt = BluetoothAdapter.getDefaultAdapter()
-                                    val toggled = runCatching {
-                                        if (bt != null) {
-                                            val next = !bt.isEnabled
-                                            @Suppress("DEPRECATION")
-                                            val ok = if (next) bt.enable() else bt.disable()
-                                            if (ok) isBluetoothOn = next
-                                            ok
-                                        } else false
-                                    }.getOrDefault(false)
-                                    if (!toggled) {
-                                        isExpanded = false
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
-                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                }
+                            }
+                            "WIFI" -> if (settings.droidbarShowWifi) {
+                                controlTiles.add {
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.Wifi,
+                                        contentDescription = "Wi-Fi",
+                                        isActive = isWifiEnabled,
+                                        shape = elementShape,
+                                        bounceScale = wifiBounceScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerWifiBounce()
+                                            performTapHaptic()
+                                            isExpanded = false
+                                            toggleOrOpenWifi(context)
+                                        }
+                                    )
+                                }
+                            }
+                            "MOBILE_DATA" -> if (settings.droidbarShowMobileData) {
+                                controlTiles.add {
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.SignalCellularAlt,
+                                        contentDescription = "Mobile Data",
+                                        isActive = isMobileDataActive,
+                                        shape = elementShape,
+                                        bounceScale = mobileDataBounceScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerMobileDataBounce()
+                                            performTapHaptic()
+                                            isExpanded = false
+                                            openMobileDataPanel(context)
+                                        }
+                                    )
+                                }
+                            }
+                            "ASSISTANT" -> if (settings.droidbarShowAssistant) {
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    Surface(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .graphicsLayer {
+                                                scaleX = bScale
+                                                scaleY = bScale
+                                            },
+                                        shape = elementShape,
+                                        color = Color(0xFF262628),
+                                        contentColor = Color.White,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            isExpanded = false
+                                            launchDefaultAssistant(context)
+                                        }
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_assistant_mic),
+                                                contentDescription = "Assistant",
+                                                modifier = Modifier.size(22.dp)
                                             )
                                         }
                                     }
                                 }
-                            )
+                            }
+                            "MEDIA" -> if (settings.droidbarShowMediaControls) {
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    DroidbarControlTile(
+                                        icon = if (isMediaPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                        contentDescription = "Play/Pause",
+                                        isActive = isMediaPlaying,
+                                        shape = elementShape,
+                                        bounceScale = bScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            if (IslandStateManager.onPlayPause != null) {
+                                                IslandStateManager.onPlayPause?.invoke()
+                                            } else {
+                                                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+                                            }
+                                        }
+                                    )
+                                }
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.SkipNext,
+                                        contentDescription = "Next Track",
+                                        isActive = false,
+                                        shape = elementShape,
+                                        bounceScale = bScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            if (IslandStateManager.onSkipNext != null) {
+                                                IslandStateManager.onSkipNext?.invoke()
+                                            } else {
+                                                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT))
+                                                am?.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT))
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            "SCREEN_LOCK" -> if (settings.droidbarShowScreenLock) {
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.Lock,
+                                        contentDescription = "Lock Screen",
+                                        isActive = false,
+                                        shape = elementShape,
+                                        bounceScale = bScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            isExpanded = false
+                                            coroutineScope.launch {
+                                                delay(140L)
+                                                IslandAccessibilityService.instance?.performGlobalAction(
+                                                    AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            "POWER_MENU" -> if (settings.droidbarShowPowerMenu) {
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.PowerSettingsNew,
+                                        contentDescription = "Power Menu",
+                                        isActive = false,
+                                        shape = elementShape,
+                                        bounceScale = bScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            isExpanded = false
+                                            coroutineScope.launch {
+                                                delay(140L)
+                                                IslandAccessibilityService.instance?.performGlobalAction(
+                                                    AccessibilityService.GLOBAL_ACTION_POWER_DIALOG
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            "AUTO_ROTATE" -> if (settings.droidbarShowAutoRotate) {
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.ScreenRotation,
+                                        contentDescription = "Auto-Rotate",
+                                        isActive = isAutoRotateOn,
+                                        shape = elementShape,
+                                        bounceScale = bScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            if (Settings.System.canWrite(context)) {
+                                                val next = !isAutoRotateOn
+                                                runCatching {
+                                                    Settings.System.putInt(
+                                                        context.contentResolver,
+                                                        Settings.System.ACCELEROMETER_ROTATION,
+                                                        if (next) 1 else 0
+                                                    )
+                                                    isAutoRotateOn = next
+                                                }
+                                            } else {
+                                                isExpanded = false
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                                                            data = Uri.parse("package:${context.packageName}")
+                                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            "DND" -> if (settings.droidbarShowDnd) {
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.DoNotDisturbOn,
+                                        contentDescription = "Do Not Disturb",
+                                        isActive = isDndOn,
+                                        shape = elementShape,
+                                        bounceScale = bScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                                            if (nm != null && nm.isNotificationPolicyAccessGranted) {
+                                                val next = !isDndOn
+                                                runCatching {
+                                                    nm.setInterruptionFilter(
+                                                        if (next) NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                                                        else NotificationManager.INTERRUPTION_FILTER_ALL
+                                                    )
+                                                    isDndOn = next
+                                                }
+                                            } else {
+                                                isExpanded = false
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+                                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            "AIRPLANE_MODE" -> if (settings.droidbarShowAirplaneMode) {
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.AirplanemodeActive,
+                                        contentDescription = "Aeroplane Mode",
+                                        isActive = false,
+                                        shape = elementShape,
+                                        bounceScale = bScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            isExpanded = false
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            "BLUETOOTH" -> if (settings.droidbarShowBluetooth) {
+                                controlTiles.add {
+                                    val (bScale, triggerB) = rememberBounceScale()
+                                    DroidbarControlTile(
+                                        icon = Icons.Default.Bluetooth,
+                                        contentDescription = "Bluetooth",
+                                        isActive = isBluetoothOn,
+                                        shape = elementShape,
+                                        bounceScale = bScale,
+                                        customAccentColor = customAccentColor,
+                                        onClick = {
+                                            triggerB()
+                                            performTapHaptic()
+                                            @Suppress("DEPRECATION")
+                                            val bt = BluetoothAdapter.getDefaultAdapter()
+                                            val toggled = runCatching {
+                                                if (bt != null) {
+                                                    val next = !bt.isEnabled
+                                                    @Suppress("DEPRECATION")
+                                                    val ok = if (next) bt.enable() else bt.disable()
+                                                    if (ok) isBluetoothOn = next
+                                                    ok
+                                                } else false
+                                            }.getOrDefault(false)
+                                            if (!toggled) {
+                                                isExpanded = false
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+                                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -882,7 +962,22 @@ fun DroidbarOverlay(
                         }
                     }
 
-                    val appTiles: List<@Composable () -> Unit> = apps.map { app ->
+                    val folderTiles: List<@Composable () -> Unit> = settings.droidbarAppFolders
+                        .filter { it.packages.isNotEmpty() }
+                        .map { folder ->
+                            {
+                                val fApps = folderAppsMap[folder.id] ?: emptyList()
+                                DroidbarFolderTile(
+                                    folderName = folder.name,
+                                    folderApps = fApps,
+                                    shape = elementShape,
+                                    hapticsEnabled = settings.droidbarHapticsEnabled,
+                                    onTap = { openFolderId = folder.id }
+                                )
+                            }
+                        }
+
+                    val pinnedAppTiles: List<@Composable () -> Unit> = apps.map { app ->
                         {
                             DroidbarAppItem(
                                 app = app,
@@ -901,17 +996,89 @@ fun DroidbarOverlay(
                         }
                     }
 
-                    if (resolvedLayoutMode == "HORIZONTAL") {
+                    val appTiles: List<@Composable () -> Unit> = folderTiles + pinnedAppTiles
+
+                    val recentAppTiles: List<@Composable () -> Unit> = if (settings.droidbarShowRecentApps) {
+                        recentApps.map { app ->
+                            {
+                                DroidbarAppItem(
+                                    app = app,
+                                    shape = elementShape,
+                                    hapticsEnabled = settings.droidbarHapticsEnabled,
+                                    onTap = {
+                                        val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)?.apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        if (launchIntent != null) {
+                                            runCatching { context.startActivity(launchIntent) }
+                                        }
+                                        isExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    } else emptyList()
+
+                    val activeFolder = openFolderId?.let { fid ->
+                        settings.droidbarAppFolders.firstOrNull { it.id == fid }
+                    }
+
+                    if (activeFolder != null) {
+                        val fApps = folderAppsMap[activeFolder.id] ?: emptyList()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scrollState)
+                                .padding(barPadding),
+                            verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(44.dp),
+                                shape = elementShape,
+                                color = Color(0xFF262628),
+                                contentColor = Color.White,
+                                onClick = {
+                                    performTapHaptic()
+                                    openFolderId = null
+                                }
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            fApps.forEach { app ->
+                                DroidbarAppItem(
+                                    app = app,
+                                    shape = elementShape,
+                                    hapticsEnabled = settings.droidbarHapticsEnabled,
+                                    onTap = {
+                                        val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)?.apply {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        if (launchIntent != null) {
+                                            runCatching { context.startActivity(launchIntent) }
+                                        }
+                                        isExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    } else if (resolvedLayoutMode == "HORIZONTAL") {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                .padding(horizontal = barPadding, vertical = barPadding),
+                            horizontalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             controlTiles.forEach { it() }
-                            if (controlTiles.isNotEmpty() && (shortcutTiles.isNotEmpty() || appTiles.isNotEmpty())) {
+                            if (controlTiles.isNotEmpty() && (shortcutTiles.isNotEmpty() || appTiles.isNotEmpty() || recentAppTiles.isNotEmpty())) {
                                 Box(
                                     modifier = Modifier
                                         .width(1.dp)
@@ -920,7 +1087,7 @@ fun DroidbarOverlay(
                                 )
                             }
                             shortcutTiles.forEach { it() }
-                            if (shortcutTiles.isNotEmpty() && appTiles.isNotEmpty()) {
+                            if (shortcutTiles.isNotEmpty() && (appTiles.isNotEmpty() || recentAppTiles.isNotEmpty())) {
                                 Box(
                                     modifier = Modifier
                                         .width(1.dp)
@@ -929,6 +1096,15 @@ fun DroidbarOverlay(
                                 )
                             }
                             appTiles.forEach { it() }
+                            if (appTiles.isNotEmpty() && recentAppTiles.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .height(32.dp)
+                                        .background(Color(0xFF38383A))
+                                )
+                            }
+                            recentAppTiles.forEach { it() }
                         }
                     } else {
                         Box(
@@ -948,23 +1124,45 @@ fun DroidbarOverlay(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .verticalScroll(scrollState)
-                                    .padding(vertical = 12.dp, horizontal = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                                    .padding(vertical = barPadding, horizontal = barPadding),
+                                verticalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.CenterVertically),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                if (settings.droidbarShowHeader) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                                        modifier = Modifier.padding(bottom = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = headerClock.ifBlank { "12:00" },
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = "${headerBatteryPct}%",
+                                            color = customAccentColor ?: Color(0xFF30D158),
+                                            fontSize = 10.sp,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                                 if (cols == 1) {
                                     controlTiles.forEach { it() }
                                 } else {
                                     controlTiles.chunked(cols).forEach { rowItems ->
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             rowItems.forEach { it() }
                                         }
                                     }
                                 }
-                                if (controlTiles.isNotEmpty() && (shortcutTiles.isNotEmpty() || appTiles.isNotEmpty())) {
+                                if (controlTiles.isNotEmpty() && (shortcutTiles.isNotEmpty() || appTiles.isNotEmpty() || recentAppTiles.isNotEmpty())) {
                                     Box(
                                         modifier = Modifier
                                             .width(if (cols > 1) 64.dp else 32.dp)
@@ -977,14 +1175,14 @@ fun DroidbarOverlay(
                                 } else {
                                     shortcutTiles.chunked(cols).forEach { rowItems ->
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             rowItems.forEach { it() }
                                         }
                                     }
                                 }
-                                if (shortcutTiles.isNotEmpty() && appTiles.isNotEmpty()) {
+                                if (shortcutTiles.isNotEmpty() && (appTiles.isNotEmpty() || recentAppTiles.isNotEmpty())) {
                                     Box(
                                         modifier = Modifier
                                             .width(if (cols > 1) 64.dp else 32.dp)
@@ -997,7 +1195,27 @@ fun DroidbarOverlay(
                                 } else {
                                     appTiles.chunked(cols).forEach { rowItems ->
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            rowItems.forEach { it() }
+                                        }
+                                    }
+                                }
+                                if (appTiles.isNotEmpty() && recentAppTiles.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(if (cols > 1) 64.dp else 32.dp)
+                                            .height(1.dp)
+                                            .background(Color(0xFF38383A))
+                                    )
+                                }
+                                if (cols == 1) {
+                                    recentAppTiles.forEach { it() }
+                                } else {
+                                    recentAppTiles.chunked(cols).forEach { rowItems ->
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             rowItems.forEach { it() }
@@ -1054,8 +1272,11 @@ private fun DroidbarControlTile(
     isActive: Boolean,
     shape: Shape,
     bounceScale: Float,
+    customAccentColor: Color? = null,
     onClick: () -> Unit
 ) {
+    val activeBg = customAccentColor?.copy(alpha = 0.24f) ?: MaterialTheme.colorScheme.primaryContainer
+    val activeFg = customAccentColor ?: MaterialTheme.colorScheme.primary
     Surface(
         modifier = Modifier
             .size(44.dp)
@@ -1064,8 +1285,8 @@ private fun DroidbarControlTile(
                 scaleY = bounceScale
             },
         shape = shape,
-        color = if (isActive) MaterialTheme.colorScheme.primaryContainer else Color(0xFF262628),
-        contentColor = if (isActive) MaterialTheme.colorScheme.primary else Color.White,
+        color = if (isActive) activeBg else Color(0xFF262628),
+        contentColor = if (isActive) activeFg else Color.White,
         onClick = onClick
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1074,6 +1295,71 @@ private fun DroidbarControlTile(
                 contentDescription = contentDescription,
                 modifier = Modifier.size(22.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun DroidbarFolderTile(
+    folderName: String,
+    folderApps: List<BarAppInfo>,
+    shape: Shape,
+    hapticsEnabled: Boolean,
+    onTap: () -> Unit
+) {
+    val view = LocalView.current
+    val (bounceScale, triggerBounce) = rememberBounceScale()
+    Surface(
+        modifier = Modifier
+            .size(44.dp)
+            .graphicsLayer {
+                scaleX = bounceScale
+                scaleY = bounceScale
+            },
+        shape = shape,
+        color = Color(0xFF262628),
+        onClick = {
+            triggerBounce()
+            if (hapticsEnabled) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onTap()
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(7.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val preview = folderApps.take(4)
+            if (preview.isEmpty()) {
+                Icon(
+                    imageVector = Icons.Default.Apps,
+                    contentDescription = folderName,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            } else {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    preview.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            row.forEach { app ->
+                                if (app.iconBitmap != null) {
+                                    Image(
+                                        bitmap = app.iconBitmap.asImageBitmap(),
+                                        contentDescription = app.label,
+                                        modifier = Modifier
+                                            .size(13.dp)
+                                            .clip(CircleShape)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

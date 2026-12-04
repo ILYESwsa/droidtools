@@ -135,7 +135,9 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.zIndex
 import com.droidbubble.app.model.FpsInfo
+import com.droidbubble.app.model.IslandStackStyle
 import com.droidbubble.app.model.RamInfo
 import com.droidbubble.app.model.HourlyWeather
 import com.droidbubble.app.model.WeatherInfo
@@ -998,6 +1000,8 @@ fun IslandOverlayRoot(
     val isDual = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation && activeCount >= 2
     val isTriple = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation && activeCount >= 3
     val isCompactDual = isDual && settings.showDualActivityInCompact
+    val isShelfStyle = settings.islandStackStyle == IslandStackStyle.SHELF
+    val isAuxBubbleMode = isCompactDual && !isShelfStyle
     val speed = settings.animationSpeed.coerceIn(0.5f, 2.0f)
     val speedSq = speed * speed
 
@@ -1427,8 +1431,8 @@ fun IslandOverlayRoot(
     val teardropEarRadius = if (settings.isTeardropCutout) 11.dp else 0.dp
     var mainPillRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var auxBubbleRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
-    LaunchedEffect(isCompactDual) {
-        if (!isCompactDual && auxBubbleRect != null) {
+    LaunchedEffect(isAuxBubbleMode) {
+        if (!isAuxBubbleMode && auxBubbleRect != null) {
             auxBubbleRect = null
             onCompactRectsChange(listOfNotNull(mainPillRect))
         }
@@ -1534,19 +1538,29 @@ fun IslandOverlayRoot(
     }
     val compactMainHalf = compactMainFull / 2f
 
+    var card1PosExpanded by remember { mutableStateOf(false) }
+    var card1SizeExpanded by remember { mutableStateOf(false) }
+    val card1Active = if (isShelfStyle) card1PosExpanded else isExpanded
+    val shelfCard1ExpandProgress by animateFloatAsState(
+        targetValue = if (card1PosExpanded && !isCharging && !isUnlock && !isBluetooth && !isRingerMode) 1f else 0f,
+        animationSpec = sizeAnimSpecFloat,
+        label = "shelfCard1ExpandProgress"
+    )
+    val card1ExpandProgress = if (isShelfStyle) shelfCard1ExpandProgress else expandProgress
+
     // Minimised Island Pill: sits docked at settings.topOffsetDp.dp (or flush at 0.dp in Tear-drop mode).
     // When expanding, it animates from its compact width down to 0.dp.
     // When minimising, it animates from 0.dp back to its compact width.
     val targetCompactWidth = when {
         !isOccupied && !settings.alwaysShowPill && !hasPersistent -> 0.dp
-        isExpanded -> 0.dp // Shrinks horizontally into 0 width while card expands!
+        card1Active -> 0.dp // Shrinks horizontally into 0 width while card expands!
         isCharging || (!isCompactDual && primaryPriority == IslandPriority.CHARGING) -> chargingIslandWidth
         isTaskConfirmation -> taskConfirmationIslandWidth
         isRingerMode -> ringerIslandWidth
         isAirplaneMode -> airplaneIslandWidth
         isClipboard -> clipboardIslandWidth
         isUnlock || isBluetooth -> unlockIslandWidth
-        isCompactDual && !isSwapMerging -> compactMainFull + (teardropEarRadius * 2f)
+        isAuxBubbleMode && !isSwapMerging -> compactMainFull + (teardropEarRadius * 2f)
         isCallActive -> callIslandWidth
         isRecordingActive -> recordingIslandWidth
         isTimerActive -> recordingIslandWidth
@@ -1577,11 +1591,10 @@ fun IslandOverlayRoot(
     val portraitScreenWidthDp = minOf(configuration.screenWidthDp, configuration.screenHeightDp).dp
     val portraitScreenHeightDp = maxOf(configuration.screenWidthDp, configuration.screenHeightDp).dp
     val screenWidth = portraitScreenWidthDp
-    var card1SizeExpanded by remember { mutableStateOf(false) }
     val expandedCardFullWidth = (340.dp * settings.expandedScale).coerceAtMost(screenWidth - 16.dp)
     val targetCard1Width = when {
-        card1SizeExpanded && isExpanded && !isCharging && !isUnlock && !isBluetooth && !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation -> expandedCardFullWidth
-        isExpanded && !isCharging && !isUnlock && !isBluetooth && !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation -> (settings.heightDp * 1.35f).dp
+        card1SizeExpanded && card1Active && !isCharging && !isUnlock && !isBluetooth && !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation -> expandedCardFullWidth
+        card1Active && !isCharging && !isUnlock && !isBluetooth && !isRingerMode && !isAirplaneMode && !isClipboard && !isTaskConfirmation -> (settings.heightDp * 1.35f).dp
         else -> 0.dp
     }
 
@@ -1603,10 +1616,10 @@ fun IslandOverlayRoot(
         primaryPriority == IslandPriority.MEDIA -> ((195.dp * settings.expandedScale) + mediaExtraLyricsHeight).coerceAtLeast(155.dp)
         else -> (195.dp * settings.expandedScale).coerceAtLeast(155.dp)
     }
-    val targetCard1Height = if (card1SizeExpanded && isExpanded) expandedCard1FullHeight else settings.heightDp.dp
+    val targetCard1Height = if (card1SizeExpanded && card1Active) expandedCard1FullHeight else settings.heightDp.dp
 
     val targetCornerRadius = when {
-        card1SizeExpanded && isExpanded && !isCharging && !isUnlock && !isBluetooth && !isRingerMode -> 28.dp
+        card1SizeExpanded && card1Active && !isCharging && !isUnlock && !isBluetooth && !isRingerMode -> 28.dp
         else -> settings.cornerRadiusDp.dp
     }
 
@@ -1729,24 +1742,66 @@ fun IslandOverlayRoot(
     var card3SizeExpanded by remember { mutableStateOf(false) }
     LaunchedEffect(isExpanded) {
         if (isExpanded) {
-            launch {
-                kotlinx.coroutines.delay((48L / speed).toLong().coerceIn(20L, 85L))
-                card1SizeExpanded = true
-            }
-            launch {
-                kotlinx.coroutines.delay((15L / speed).toLong().coerceAtLeast(8L))
-                card2PosExpanded = true
-                kotlinx.coroutines.delay((50L / speed).toLong().coerceIn(20L, 85L))
-                card2SizeExpanded = true
-            }
-            launch {
-                kotlinx.coroutines.delay((32L / speed).toLong().coerceAtLeast(16L))
-                card3PosExpanded = true
-                kotlinx.coroutines.delay((52L / speed).toLong().coerceIn(20L, 85L))
-                card3SizeExpanded = true
+            if (isShelfStyle) {
+                if (showSecondaryCard && showTertiaryCard) {
+                    launch {
+                        card3PosExpanded = true
+                        kotlinx.coroutines.delay((30L / speed).toLong().coerceIn(14L, 50L))
+                        card3SizeExpanded = true
+                    }
+                    launch {
+                        kotlinx.coroutines.delay((32L / speed).toLong().coerceIn(16L, 48L))
+                        card2PosExpanded = true
+                        kotlinx.coroutines.delay((30L / speed).toLong().coerceIn(14L, 50L))
+                        card2SizeExpanded = true
+                    }
+                    launch {
+                        kotlinx.coroutines.delay((64L / speed).toLong().coerceIn(32L, 95L))
+                        card1PosExpanded = true
+                        kotlinx.coroutines.delay((34L / speed).toLong().coerceIn(16L, 56L))
+                        card1SizeExpanded = true
+                    }
+                } else if (showSecondaryCard) {
+                    launch {
+                        card2PosExpanded = true
+                        kotlinx.coroutines.delay((32L / speed).toLong().coerceIn(14L, 55L))
+                        card2SizeExpanded = true
+                    }
+                    launch {
+                        kotlinx.coroutines.delay((38L / speed).toLong().coerceIn(18L, 55L))
+                        card1PosExpanded = true
+                        kotlinx.coroutines.delay((36L / speed).toLong().coerceIn(16L, 60L))
+                        card1SizeExpanded = true
+                    }
+                } else {
+                    card1PosExpanded = true
+                    launch {
+                        kotlinx.coroutines.delay((48L / speed).toLong().coerceIn(20L, 85L))
+                        card1SizeExpanded = true
+                    }
+                }
+            } else {
+                card1PosExpanded = true
+                launch {
+                    kotlinx.coroutines.delay((48L / speed).toLong().coerceIn(20L, 85L))
+                    card1SizeExpanded = true
+                }
+                launch {
+                    kotlinx.coroutines.delay((15L / speed).toLong().coerceAtLeast(8L))
+                    card2PosExpanded = true
+                    kotlinx.coroutines.delay((50L / speed).toLong().coerceIn(20L, 85L))
+                    card2SizeExpanded = true
+                }
+                launch {
+                    kotlinx.coroutines.delay((32L / speed).toLong().coerceAtLeast(16L))
+                    card3PosExpanded = true
+                    kotlinx.coroutines.delay((52L / speed).toLong().coerceIn(20L, 85L))
+                    card3SizeExpanded = true
+                }
             }
         } else {
             card1SizeExpanded = false
+            card1PosExpanded = false
             card3SizeExpanded = false
             card2SizeExpanded = false
             card3PosExpanded = false
@@ -1754,11 +1809,12 @@ fun IslandOverlayRoot(
         }
     }
 
+    val shelfOriginY = if (isShelfStyle) expandedOriginY + 5.5.dp else expandedOriginY
     val targetCard2X = if (card2PosExpanded && showSecondaryCard) 0.dp else expandedOriginX
-    val targetCard2Y = if (card2PosExpanded && showSecondaryCard) expandedCard2Y else expandedOriginY
+    val targetCard2Y = if (card2PosExpanded && showSecondaryCard) expandedCard2Y else shelfOriginY
     val targetCard2Width = when {
         card2SizeExpanded && showSecondaryCard -> expandedCardFullWidth
-        card2PosExpanded && showSecondaryCard -> (settings.heightDp * 1.25f).dp
+        card2PosExpanded && showSecondaryCard -> if (isShelfStyle) (targetCompactWidth.coerceAtLeast(96.dp) * 0.82f) else (settings.heightDp * 1.25f).dp
         else -> 0.dp
     }
     val targetCard2Height = if (card2SizeExpanded && showSecondaryCard) fullCard2Height else settings.heightDp.dp
@@ -1767,7 +1823,7 @@ fun IslandOverlayRoot(
     val targetCard2ContentAlpha = if (card2SizeExpanded && showSecondaryCard) 1f else 0f
 
     val targetCard3X = if (card3PosExpanded && showTertiaryCard) 0.dp else expandedOriginX
-    val targetCard3Y = if (card3PosExpanded && showTertiaryCard) expandedCard3Y else expandedOriginY
+    val targetCard3Y = if (card3PosExpanded && showTertiaryCard) expandedCard3Y else shelfOriginY
     val targetCard3Width = when {
         card3SizeExpanded && showTertiaryCard -> expandedCardFullWidth
         card3PosExpanded && showTertiaryCard -> (settings.heightDp * 1.25f).dp
@@ -1778,7 +1834,7 @@ fun IslandOverlayRoot(
     val targetCard3Alpha = if (card3PosExpanded && showTertiaryCard) 1f else 0f
     val targetCard3ContentAlpha = if (card3SizeExpanded && showTertiaryCard) 1f else 0f
 
-    val targetDualMainShiftX = if (!isCharging && !isUnlock && !isBluetooth && !isRingerMode && isCompactDual && !isExpanded && !isSideCutout && !isSwapMerging) {
+    val targetDualMainShiftX = if (!isCharging && !isUnlock && !isBluetooth && !isRingerMode && isAuxBubbleMode && !isExpanded && !isSideCutout && !isSwapMerging) {
         -dualMainShiftLeft
     } else {
         0.dp
@@ -1795,7 +1851,7 @@ fun IslandOverlayRoot(
         (compactMainHalf - dualMainShiftLeft) + bubbleGap + (bubbleSize / 2f)
     }
 
-    val shouldEmergeSecondary = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && isCompactDual && !isExpanded && (isOccupied || hasPersistent) && !isSwapMerging
+    val shouldEmergeSecondary = !isCharging && !isUnlock && !isBluetooth && !isRingerMode && isAuxBubbleMode && !isExpanded && (isOccupied || hasPersistent) && !isSwapMerging
     var secondaryBubbleEmerged by remember { mutableStateOf(false) }
     val bubbleEmergeDir = if (settings.isRightCutout) -1f else 1f
     val mainRecoilOffsetX = remember { Animatable(0f) }
@@ -1850,13 +1906,13 @@ fun IslandOverlayRoot(
         )
     }
 
-    val targetHorizontalOffset = if (isExpanded && !isCharging && !isUnlock && !isBluetooth && !isRingerMode) {
+    val targetHorizontalOffset = if (card1Active && !isCharging && !isUnlock && !isBluetooth && !isRingerMode) {
         0.dp
     } else {
         expandedOriginX
     }
 
-    val targetTopOffset = if (isExpanded && !isCharging && !isUnlock && !isBluetooth && !isRingerMode) {
+    val targetTopOffset = if (card1Active && !isCharging && !isUnlock && !isBluetooth && !isRingerMode) {
         expandedCard1Y
     } else {
         expandedOriginY
@@ -1884,7 +1940,7 @@ fun IslandOverlayRoot(
     val animatedHorizontalOffset by animateDpAsState(targetValue = targetHorizontalOffset, animationSpec = positionAnimSpecDp, label = "horizontalOffset")
     val animatedTopOffset by animateDpAsState(targetValue = targetTopOffset, animationSpec = positionAnimSpecDp, label = "topOffset")
 
-    val cardContainerAlpha = if (isExpanded) 1f else ((expandProgress - 0.05f) / 0.95f).coerceIn(0f, 1f)
+    val cardContainerAlpha = if (card1Active) 1f else ((card1ExpandProgress - 0.05f) / 0.95f).coerceIn(0f, 1f)
 
     var card1OffsetX by remember { mutableFloatStateOf(0f) }
     var card2OffsetX by remember { mutableFloatStateOf(0f) }
@@ -1957,9 +2013,9 @@ fun IslandOverlayRoot(
         }
     }
 
-    val compactReady = !isExpanded && (isOccupied || hasPersistent) &&
+    val compactReady = !card1Active && (isOccupied || hasPersistent) &&
         animatedCompactWidth >= (targetCompactWidth * 0.72f).coerceAtLeast(36.dp) &&
-        expandProgress < 0.25f
+        card1ExpandProgress < 0.25f
     val compactBlurTarget = if (compactReady) 0f else 1f
     val compactBlurFraction by animateFloatAsState(
         targetValue = compactBlurTarget,
@@ -2027,10 +2083,12 @@ fun IslandOverlayRoot(
         // Expanded Cards Container: Card 1, Card 2, and Card 3 each independently emerge from the island pill!
         if (expandProgress > 0.001f || isExpanded || animatedCard2Alpha > 0.01f || animatedCard3Alpha > 0.01f) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(if (isShelfStyle && isExpanded && showSecondaryCard && !card1PosExpanded) 2f else 0f),
                 contentAlignment = Alignment.TopCenter
             ) {
-                val card1BlurTarget = if (isExpanded && expandProgress > 0.32f) 0f else 1f
+                val card1BlurTarget = if (card1Active && card1ExpandProgress > 0.32f) 0f else 1f
                 val card1BlurFraction by animateFloatAsState(
                     targetValue = card1BlurTarget,
                     animationSpec = if (card1BlurTarget == 0f) {
@@ -2078,6 +2136,7 @@ fun IslandOverlayRoot(
                 if (animatedCard3Width > 1.dp && animatedCard3Height > 1.dp && animatedCard3Alpha > 0.01f) {
                     Box(
                         modifier = Modifier
+                            .zIndex(0f)
                             .offset {
                                 IntOffset(
                                     x = animatedCard3X.roundToPx() + animatedCard3OffsetX.roundToInt(),
@@ -2300,6 +2359,7 @@ fun IslandOverlayRoot(
                 if (animatedCard2Width > 1.dp && animatedCard2Height > 1.dp && animatedCard2Alpha > 0.01f) {
                     Box(
                         modifier = Modifier
+                            .zIndex(if (isShelfStyle && !card1PosExpanded) 3f else 1f)
                             .offset {
                                 IntOffset(
                                     x = animatedCard2X.roundToPx() + animatedCard2OffsetX.roundToInt(),
@@ -2519,9 +2579,10 @@ fun IslandOverlayRoot(
                 }
 
                 // Card 1: Primary Expanded Card (rendered on top)
-                if (animatedCard1Width > 1.dp && (expandProgress > 0.001f || isExpanded)) {
+                if (animatedCard1Width > 1.dp && (card1ExpandProgress > 0.001f || card1Active)) {
                     Box(
                         modifier = Modifier
+                            .zIndex(2f)
                             .offset {
                                 IntOffset(
                                     x = animatedHorizontalOffset.roundToPx() + animatedCard1OffsetX.roundToInt(),
@@ -2678,10 +2739,10 @@ fun IslandOverlayRoot(
                         }
 
                         // Expanded Card 1 Content (e.g. Media Player or Primary Notification)
-                        val expandedAlpha = if (isExpanded) {
-                            ((expandProgress - 0.30f) / 0.70f).coerceIn(0f, 1f)
+                        val expandedAlpha = if (card1Active) {
+                            ((card1ExpandProgress - 0.30f) / 0.70f).coerceIn(0f, 1f)
                         } else {
-                            ((expandProgress - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                            ((card1ExpandProgress - 0.45f) / 0.55f).coerceIn(0f, 1f)
                         }
 
                         if (!isCharging && expandedAlpha > 0.01f) {
@@ -2769,7 +2830,9 @@ fun IslandOverlayRoot(
         // Camera-locked container for the Minimised Island Pill (rotates to lock to the physical camera cutout in landscape)
         val compactThicknessDp = (settings.topOffsetDp + settings.heightDp + 12).dp
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(1f),
             contentAlignment = when {
                 !isLandscape -> Alignment.TopCenter
                 isRotated270 -> Alignment.CenterEnd
@@ -2866,7 +2929,7 @@ fun IslandOverlayRoot(
 
             // 1. Auxiliary Circular Island Bubble: Placed on the LAYER BELOW (rendered first so main pill covers it!)
             // Fixed circular shape & size; emerges and retracts purely along the X axis from the punch hole
-            if (isCompactDual || animatedBubbleOffsetX > 1.dp) {
+            if (isAuxBubbleMode || animatedBubbleOffsetX > 1.dp) {
                 val bubbleCenterRelativeToAnchor = when {
                     settings.isLeftCutout -> animatedBubbleOffsetX - (bubbleSize / 2f)
                     settings.isRightCutout -> -(animatedBubbleOffsetX - (bubbleSize / 2f))
@@ -3058,6 +3121,49 @@ fun IslandOverlayRoot(
                 }
             }
 
+            // 1b. Shelf Style Secondary Pill: Non-blurred smaller shadow-like shelf behind and slightly under the main pill
+            val shouldShowShelf = isShelfStyle && !isCharging && !isUnlock && !isBluetooth && !isRingerMode &&
+                !isAirplaneMode && !isClipboard && !isTaskConfirmation && isCompactDual &&
+                !isExpanded && (isOccupied || hasPersistent) && !isSwapMerging
+            val shelfPeekY by animateDpAsState(
+                targetValue = if (shouldShowShelf) 5.5.dp else 0.dp,
+                animationSpec = if (shouldShowShelf) {
+                    spring(dampingRatio = settings.splitDamping, stiffness = settings.splitStiffness * speedSq)
+                } else {
+                    tween(durationMillis = (140 / speed).roundToInt(), easing = FastOutSlowInEasing)
+                },
+                label = "shelfPeekY"
+            )
+            val shelfAlpha by animateFloatAsState(
+                targetValue = if (shouldShowShelf) 1f else 0f,
+                animationSpec = tween(durationMillis = if (shouldShowShelf) (160 / speed).roundToInt() else 0),
+                label = "shelfAlpha"
+            )
+            if (isShelfStyle && (shouldShowShelf || shelfAlpha > 0.01f) && !isExpanded && animatedCompactWidth > 0.5.dp) {
+                val shelfWidth = (animatedCompactWidth * 0.82f).coerceAtLeast(24.dp)
+                val shelfShape = RoundedCornerShape(settings.cornerRadiusDp.dp)
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(x = mainPillOffsetXPx, y = shelfPeekY.roundToPx()) }
+                        .width(shelfWidth)
+                        .height(compactPillHeight)
+                        .graphicsLayer {
+                            alpha = shelfAlpha * compactPillAlpha
+                        }
+                        .clip(shelfShape)
+                        .background(Color(0xFF16161A).copy(alpha = 0.78f))
+                        .then(
+                            if (settings.showOutline && settings.designLanguage != DesignLanguage.MATERIAL3) {
+                                Modifier.border(
+                                    width = (settings.outlineThicknessDp * 0.75f).coerceAtLeast(0.75f).dp,
+                                    color = secondaryOutlineColor.copy(alpha = 0.55f),
+                                    shape = shelfShape
+                                )
+                            } else Modifier
+                        )
+                )
+            }
+
             // 2. Main Compact Pill: Rendered on top of the bubble (covers it when sliding near x = 0)
             if (animatedCompactWidth > 0.5.dp) {
                 val compactPillShape: Shape = if (settings.isTeardropCutout) {
@@ -3089,7 +3195,7 @@ fun IslandOverlayRoot(
                                 )
                                 if (mainPillRect != r) {
                                     mainPillRect = r
-                                    onCompactRectsChange(listOfNotNull(r, if (isCompactDual) auxBubbleRect else null))
+                                    onCompactRectsChange(listOfNotNull(r, if (isAuxBubbleMode) auxBubbleRect else null))
                                 }
                             }
                         }

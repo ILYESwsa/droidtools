@@ -22,10 +22,37 @@ val DEFAULT_MEDIA_LAYERS = listOf(
     "CONTROLS"
 )
 
+val DEFAULT_DROIDBAR_CONTROL_ORDER = listOf(
+    "FLASHLIGHT",
+    "RING_MODE",
+    "SCREENSHOT",
+    "WIFI",
+    "MOBILE_DATA",
+    "ASSISTANT",
+    "MEDIA",
+    "SCREEN_LOCK",
+    "POWER_MENU",
+    "AUTO_ROTATE",
+    "DND",
+    "AIRPLANE_MODE",
+    "BLUETOOTH"
+)
+
+data class DroidbarAppFolder(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val name: String,
+    val packages: List<String> = emptyList()
+)
+
 enum class DesignLanguage(val id: String, val displayName: String) {
     DROIDBUBBLE("DROIDBUBBLE", "Droidbubble"),
     GLASS("GLASS", "Droidbubble glass"),
     MATERIAL3("MATERIAL3", "Material 3")
+}
+
+enum class IslandStackStyle(val id: String, val displayName: String) {
+    CLASSIC("CLASSIC", "Classic"),
+    SHELF("SHELF", "Shelf")
 }
 
 data class IslandSettings(
@@ -123,7 +150,23 @@ data class IslandSettings(
     val droidbarShowBluetooth: Boolean = false,
     val droidbarEdgeSide: String = "RIGHT",
     val droidbarLayoutMode: String = "LIST",
-    val droidbarThreeColumnGridEnabled: Boolean = false
+    val droidbarThreeColumnGridEnabled: Boolean = false,
+    val droidbarControlOrder: List<String> = DEFAULT_DROIDBAR_CONTROL_ORDER,
+    val droidbarCustomHandleEnabled: Boolean = false,
+    val droidbarHandleHeightDp: Int = 44,
+    val droidbarHandleThicknessDp: Int = 5,
+    val droidbarHandleOpacity: Float = 0.70f,
+    val droidbarShowHeader: Boolean = false,
+    val droidbarCustomSpacingEnabled: Boolean = false,
+    val droidbarItemSpacingDp: Int = 6,
+    val droidbarPaddingDp: Int = 10,
+    val droidbarCustomAccentEnabled: Boolean = false,
+    val droidbarAccentColorArgb: Long = 0xFF64D2FFL,
+    val droidbarOutlineEnabled: Boolean = false,
+    val droidbarOutlineThicknessDp: Float = 1.5f,
+    val droidbarShowRecentApps: Boolean = false,
+    val droidbarAppFolders: List<DroidbarAppFolder> = emptyList(),
+    val islandStackStyle: IslandStackStyle = IslandStackStyle.CLASSIC
 ) {
     val isGlass: Boolean get() = designLanguage == DesignLanguage.GLASS || glassEnabled
     val isMaterial3: Boolean get() = designLanguage == DesignLanguage.MATERIAL3

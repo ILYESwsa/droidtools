@@ -211,4 +211,40 @@ object MostUsedAppsHelper {
             getOrLoadBarAppInfo(pm, pkg)
         }
     }
+
+    fun getRecentApps(
+        context: Context,
+        limit: Int = 4,
+        excludePackages: Set<String> = emptySet()
+    ): List<BarAppInfo> {
+        if (!hasUsageStatsPermission(context)) return emptyList()
+        return try {
+            val pm = context.packageManager
+            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val launcherPackages = pm.queryIntentActivities(launcherIntent, 0)
+                .mapNotNull { it.activityInfo?.packageName }
+                .toSet()
+
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return emptyList()
+            val endTime = System.currentTimeMillis()
+            val startTime = endTime - 1000L * 60 * 60 * 24
+            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startTime, endTime)
+                ?: return emptyList()
+
+            val lastUsedByPkg = mutableMapOf<String, Long>()
+            for (stat in stats) {
+                val pkg = stat.packageName
+                if (pkg in launcherPackages && pkg != context.packageName && pkg !in excludePackages && stat.lastTimeUsed > 0L) {
+                    val prev = lastUsedByPkg[pkg] ?: 0L
+                    if (stat.lastTimeUsed > prev) lastUsedByPkg[pkg] = stat.lastTimeUsed
+                }
+            }
+            lastUsedByPkg.entries
+                .sortedByDescending { it.value }
+                .take(limit)
+                .mapNotNull { getOrLoadBarAppInfo(pm, it.key) }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
 }
