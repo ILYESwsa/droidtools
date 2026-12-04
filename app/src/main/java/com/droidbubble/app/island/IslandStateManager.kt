@@ -48,6 +48,15 @@ object IslandStateManager {
     private val _isDeviceLocked = MutableStateFlow(false)
     val isDeviceLocked: StateFlow<Boolean> = _isDeviceLocked.asStateFlow()
 
+    // False when the ROM/OEM disables cross-window blur (e.g. Samsung One UI for 3rd-party windows).
+    // The island then draws a frosted scrim instead of relying on FLAG_BLUR_BEHIND.
+    private val _isWindowBlurSupported = MutableStateFlow(true)
+    val isWindowBlurSupported: StateFlow<Boolean> = _isWindowBlurSupported.asStateFlow()
+
+    fun setWindowBlurSupported(supported: Boolean) {
+        if (_isWindowBlurSupported.value != supported) _isWindowBlurSupported.value = supported
+    }
+
     private val _displayRotation = MutableStateFlow(android.view.Surface.ROTATION_0)
     val displayRotation: StateFlow<Int> = _displayRotation.asStateFlow()
 

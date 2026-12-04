@@ -858,6 +858,7 @@ fun IslandOverlayRoot(
     val charging = temporaryCharging ?: if (isPersistentChargingActive) persistentChargingInfo else null
     val isUnlocked by IslandStateManager.isUnlocked.collectAsState()
     val isDeviceLocked by IslandStateManager.isDeviceLocked.collectAsState()
+    val windowBlurSupported by IslandStateManager.isWindowBlurSupported.collectAsState()
     val isBluetoothConnected by IslandStateManager.isBluetoothConnected.collectAsState()
     val activeRingerMode by IslandStateManager.activeRingerMode.collectAsState()
     val isFlashlightOn by IslandStateManager.isFlashlightOn.collectAsState()
@@ -2068,6 +2069,24 @@ fun IslandOverlayRoot(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        // Frosted fallback: when the system refuses window blur, tint what's behind the island instead.
+        if (settings.blurBehindEnabled && !windowBlurSupported && expandProgress > 0.001f) {
+            val strength = (settings.blurBehindRadiusDp / 40f).coerceIn(0.25f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.60f * strength * expandProgress),
+                                Color(0xFF10131A).copy(alpha = 0.42f * strength * expandProgress),
+                                Color.Black.copy(alpha = 0.28f * strength * expandProgress)
+                            )
+                        )
+                    )
+            )
+        }
+
         // Tap outside backdrop when expanded (active during whole expand and collapse animation)
         if (expandProgress > 0.05f) {
             Box(

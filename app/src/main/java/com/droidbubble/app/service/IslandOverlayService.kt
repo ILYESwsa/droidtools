@@ -1080,7 +1080,26 @@ class IslandOverlayService : Service() {
         runCatching { windowManager?.updateViewLayout(view, params) }
     }
 
+    private var blurListener: java.util.function.Consumer<Boolean>? = null
+
+    private fun trackWindowBlurSupport() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            IslandStateManager.setWindowBlurSupported(false)
+            return
+        }
+        val wm = windowManager ?: return
+        IslandStateManager.setWindowBlurSupported(runCatching { wm.isCrossWindowBlurEnabled }.getOrDefault(false))
+        if (blurListener == null) {
+            val l = java.util.function.Consumer<Boolean> { enabled ->
+                IslandStateManager.setWindowBlurSupported(enabled)
+            }
+            blurListener = l
+            runCatching { wm.addCrossWindowBlurEnabledListener(mainExecutor, l) }
+        }
+    }
+
     private fun applyBlurBehind(view: View, params: WindowManager.LayoutParams, radiusPx: Int) {
+        trackWindowBlurSupport()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val hasFlag = (params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0
         if (radiusPx > 0) {
@@ -1416,6 +1435,10 @@ class IslandOverlayService : Service() {
     }
 
 override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            blurListener?.let { l -> runCatching { windowManager?.removeCrossWindowBlurEnabledListener(l) } }
+        }
+        blurListener = null
         removeDroidbar()
         removePixelGridOverlay()
         removeLightingOverlay()
