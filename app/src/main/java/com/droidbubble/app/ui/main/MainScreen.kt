@@ -2868,7 +2868,7 @@ fun DimensionsPage(
                         )
                     }
 
-                    SettingsCardItem(position = GroupPosition.BOTTOM) {
+                    SettingsCardItem(position = GroupPosition.MIDDLE) {
                         SliderSettingItem(
                             label = "Expanded Card Scale",
                             value = settings.expandedScale,
@@ -2876,6 +2876,19 @@ fun DimensionsPage(
                             valueRange = 0.8f..1.3f,
                             steps = 5,
                             onValueChange = { onUpdateSettings { s -> s.copy(expandedScale = (it * 10).roundToInt() / 10f) } }
+                        )
+                    }
+
+                    SettingsCardItem(position = GroupPosition.BOTTOM) {
+                        SliderSettingItem(
+                            label = "Background Blur (0 = off, Android 12+)",
+                            value = if (settings.blurBehindEnabled) settings.blurBehindRadiusDp.toFloat() else 0f,
+                            unit = "dp",
+                            valueRange = 0f..60f,
+                            onValueChange = {
+                                val r = it.roundToInt()
+                                onUpdateSettings { s -> s.copy(blurBehindEnabled = r > 0, blurBehindRadiusDp = r) }
+                            }
                         )
                     }
                 }

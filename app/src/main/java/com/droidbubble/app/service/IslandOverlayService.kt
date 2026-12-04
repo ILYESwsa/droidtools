@@ -1080,6 +1080,21 @@ class IslandOverlayService : Service() {
         runCatching { windowManager?.updateViewLayout(view, params) }
     }
 
+    private fun applyBlurBehind(view: View, params: WindowManager.LayoutParams, radiusPx: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val hasFlag = (params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0
+        if (radiusPx > 0) {
+            if (hasFlag && params.blurBehindRadius == radiusPx) return
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            params.blurBehindRadius = radiusPx
+        } else {
+            if (!hasFlag && params.blurBehindRadius == 0) return
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+            params.blurBehindRadius = 0
+        }
+        runCatching { windowManager?.updateViewLayout(view, params) }
+    }
+
     private fun updateWindowState(expanded: Boolean) {
         touchManager?.isExpanded = expanded
         val view = composeView ?: return
@@ -1098,6 +1113,7 @@ class IslandOverlayService : Service() {
         if (!allowedInOrientation) {
             collapseJob?.cancel()
             isCollapsing = false
+            applyBlurBehind(view, params, 0)
             applyLayoutParams(
                 view = view,
                 params = params,
@@ -1126,7 +1142,12 @@ class IslandOverlayService : Service() {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL,
                 flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
             )
+            val blurPx = if (currentSettings.blurBehindEnabled) {
+                (currentSettings.blurBehindRadiusDp * density).toInt()
+            } else 0
+            applyBlurBehind(view, params, blurPx)
         } else {
+            applyBlurBehind(view, params, 0)
             val isTemporaryCharging = currentSettings.showCharging && IslandStateManager.isChargingActive
             val isPersistentCharging = currentSettings.persistentCharging && IslandStateManager.isPersistentChargingActive
             val isCharging = isTemporaryCharging || isPersistentCharging

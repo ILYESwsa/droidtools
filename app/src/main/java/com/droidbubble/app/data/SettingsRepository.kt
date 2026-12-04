@@ -34,6 +34,8 @@ class SettingsRepository(private val context: Context) {
         val OUTLINE_COLOR_ARGB = longPreferencesKey("outline_color_argb")
         val OUTLINE_THICKNESS_DP = floatPreferencesKey("outline_thickness_dp")
         val EXPANDED_SCALE = floatPreferencesKey("expanded_scale")
+        val BLUR_BEHIND_ENABLED = booleanPreferencesKey("blur_behind_enabled")
+        val BLUR_BEHIND_RADIUS_DP = intPreferencesKey("blur_behind_radius_dp")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val SHOW_CALLS = booleanPreferencesKey("show_calls")
         val SHOW_MEDIA = booleanPreferencesKey("show_media")
@@ -158,6 +160,8 @@ class SettingsRepository(private val context: Context) {
             preferences[PreferencesKeys.OUTLINE_COLOR_ARGB] = newSettings.outlineColorArgb
             preferences[PreferencesKeys.OUTLINE_THICKNESS_DP] = newSettings.outlineThicknessDp
             preferences[PreferencesKeys.EXPANDED_SCALE] = newSettings.expandedScale
+            preferences[PreferencesKeys.BLUR_BEHIND_ENABLED] = newSettings.blurBehindEnabled
+            preferences[PreferencesKeys.BLUR_BEHIND_RADIUS_DP] = newSettings.blurBehindRadiusDp
             preferences[PreferencesKeys.HAPTICS_ENABLED] = newSettings.hapticsEnabled
             preferences[PreferencesKeys.SHOW_CALLS] = newSettings.showCalls
             preferences[PreferencesKeys.SHOW_MEDIA] = newSettings.showMedia
@@ -283,6 +287,8 @@ class SettingsRepository(private val context: Context) {
             outlineColorArgb = preferences[PreferencesKeys.OUTLINE_COLOR_ARGB] ?: 0x33FFFFFF,
             outlineThicknessDp = preferences[PreferencesKeys.OUTLINE_THICKNESS_DP] ?: 1.5f,
             expandedScale = preferences[PreferencesKeys.EXPANDED_SCALE] ?: 1.1f,
+            blurBehindEnabled = preferences[PreferencesKeys.BLUR_BEHIND_ENABLED] ?: true,
+            blurBehindRadiusDp = preferences[PreferencesKeys.BLUR_BEHIND_RADIUS_DP] ?: 20,
             hapticsEnabled = preferences[PreferencesKeys.HAPTICS_ENABLED] ?: true,
             showCalls = preferences[PreferencesKeys.SHOW_CALLS] ?: true,
             showMedia = preferences[PreferencesKeys.SHOW_MEDIA] ?: true,

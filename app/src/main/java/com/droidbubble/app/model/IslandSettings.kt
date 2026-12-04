@@ -69,6 +69,8 @@ data class IslandSettings(
     val outlineColorArgb: Long = 0x33FFFFFF, // Sleek translucent silver
     val outlineThicknessDp: Float = 1.5f,
     val expandedScale: Float = 1.1f,
+    val blurBehindEnabled: Boolean = true,
+    val blurBehindRadiusDp: Int = 20,
     val hapticsEnabled: Boolean = true,
     val showCalls: Boolean = true,
     val showMedia: Boolean = true,
