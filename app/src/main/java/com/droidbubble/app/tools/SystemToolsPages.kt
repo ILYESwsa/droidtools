@@ -350,13 +350,6 @@ fun DisplaySettingsPage(
                                         }
                                     }
                                 },
-                                supportingContent = {
-                                    Text(
-                                        text = "Show compact battery, Wi-Fi and signal ring on the right",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
                                 leadingContent = {
                                     CookieIconBox(
                                         icon = Icons.Default.DataUsage,
@@ -506,13 +499,6 @@ fun DisplaySettingsPage(
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Screen Tint Filter", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = {
-                                Text(
-                                    text = "Warmth, sepia, or red night vision overlay",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Palette,
@@ -898,13 +884,6 @@ fun DisplaySettingsPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Always-On Display", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = {
-                                Text(
-                                    text = "Only available if your device supports AOD",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Smartphone,

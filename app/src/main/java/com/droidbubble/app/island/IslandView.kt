@@ -48,8 +48,10 @@ import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -440,6 +442,7 @@ private fun ExpandedCardAmbientGlow(
     modifier: Modifier = Modifier
 ) {
     if (alphaProgress <= 0.01f) return
+    if (designLanguage == DesignLanguage.GLASS) return
     if (designLanguage == DesignLanguage.MATERIAL3 && priority != IslandPriority.MEDIA && priority != IslandPriority.FLASHLIGHT) return
 
     val animatedFlashFraction by animateFloatAsState(
@@ -2154,13 +2157,14 @@ fun IslandOverlayRoot(
                             .then(card3Liquid.modifier)
                             .clip(RoundedCornerShape(animatedCard3CornerRadius))
                             .then(
-                                if (settings.glassEnabled) {
+                                if (settings.isGlass) {
                                     val bottomClearAlpha = (settings.glassOpacity / 100f).coerceIn(0f, 1f)
                                     Modifier.background(
                                         Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.Black,
-                                                Color.Black.copy(alpha = bottomClearAlpha)
+                                            colorStops = arrayOf(
+                                                0.0f to Color.Black,
+                                                0.26f to Color.Black,
+                                                1.0f to Color.Black.copy(alpha = bottomClearAlpha)
                                             )
                                         )
                                     )
@@ -2377,13 +2381,14 @@ fun IslandOverlayRoot(
                             .then(card2Liquid.modifier)
                             .clip(RoundedCornerShape(animatedCard2CornerRadius))
                             .then(
-                                if (settings.glassEnabled) {
+                                if (settings.isGlass) {
                                     val bottomClearAlpha = (settings.glassOpacity / 100f).coerceIn(0f, 1f)
                                     Modifier.background(
                                         Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.Black,
-                                                Color.Black.copy(alpha = bottomClearAlpha)
+                                            colorStops = arrayOf(
+                                                0.0f to Color.Black,
+                                                0.26f to Color.Black,
+                                                1.0f to Color.Black.copy(alpha = bottomClearAlpha)
                                             )
                                         )
                                     )
@@ -2607,13 +2612,14 @@ fun IslandOverlayRoot(
                             .clip(RoundedCornerShape(animatedCornerRadius))
                             .then(
                                 if (animatedCard1Width > 2.dp) {
-                                    if (settings.glassEnabled) {
+                                    if (settings.isGlass) {
                                         val bottomClearAlpha = (settings.glassOpacity / 100f).coerceIn(0f, 1f)
                                         Modifier.background(
                                             Brush.verticalGradient(
-                                                colors = listOf(
-                                                    Color.Black,
-                                                    Color.Black.copy(alpha = bottomClearAlpha)
+                                                colorStops = arrayOf(
+                                                    0.0f to Color.Black,
+                                                    0.26f to Color.Black,
+                                                    1.0f to Color.Black.copy(alpha = bottomClearAlpha)
                                                 )
                                             )
                                         )
@@ -4296,9 +4302,11 @@ fun CompactContent(
                     "Charging"
                 }
                 Box(modifier = Modifier.padding(start = if (isCompactDual) 4.dp else 5.dp)) {
+                    val baseTextColor = if (isM3) m3OnSurface else Color.White
+                    val iconTint = if (isM3) m3Primary else Color(0xFF7CE8A0)
                     Text(
                         text = chargingLabel,
-                        color = if (isM3) m3OnSurface else Color.White,
+                        color = lerp(baseTextColor, iconTint, 0.25f),
                         fontSize = if (isCompactDual) 12.sp else 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -4318,9 +4326,7 @@ fun CompactContent(
 
             IslandPriority.SCREEN_RECORDING -> {
                 Box(
-                    modifier = Modifier
-                        .padding(start = if (isLeftCutout || isRightCutout) 0.dp else 4.dp)
-                        .size(18.dp),
+                    modifier = Modifier.size(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     PulsingRecordingDot(dotColor = if (isM3) MaterialTheme.colorScheme.error else Color(0xFFFF3B30))
@@ -4492,9 +4498,11 @@ fun CompactContent(
             IslandPriority.CALL -> {
                 val minutes = activeCall.durationSeconds / 60
                 val seconds = activeCall.durationSeconds % 60
+                val baseText = if (isM3) m3OnSurface else Color.White
+                val iconTint = if (isM3) m3Primary else Color(0xFF30D158)
                 Text(
                     text = String.format(Locale.US, "%02d:%02d", minutes, seconds),
-                    color = if (isM3) m3Primary else Color(0xFF30D158),
+                    color = lerp(baseText, iconTint, 0.25f),
                     fontSize = if (isCompactDual) 10.5.sp else 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -4505,9 +4513,11 @@ fun CompactContent(
             IslandPriority.SCREEN_RECORDING -> {
                 val minutes = recording.durationSeconds / 60
                 val seconds = recording.durationSeconds % 60
+                val baseText = if (isM3) m3OnSurface else Color.White
+                val iconTint = if (isM3) MaterialTheme.colorScheme.error else Color(0xFFFF3B30)
                 Text(
                     text = String.format(Locale.US, "%02d:%02d", minutes, seconds),
-                    color = if (isM3) m3OnSurface else Color(0xFFE5E5EA),
+                    color = lerp(baseText, iconTint, 0.25f),
                     fontSize = if (isCompactDual) 10.5.sp else 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -4516,11 +4526,12 @@ fun CompactContent(
             }
 
             IslandPriority.TIMER -> {
+                val baseText = if (isM3) m3OnSurface else Color.White
                 val orangeTint = if (isM3) m3Primary else Color(0xFFFF9F0A)
                 val timerText = if (activeTimer.isFinished) "00:00" else formatTimerDuration(activeTimer.computeRemainingMs())
                 Text(
                     text = timerText,
-                    color = orangeTint,
+                    color = lerp(baseText, orangeTint, 0.25f),
                     fontSize = if (isCompactDual) 10.5.sp else 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -4580,9 +4591,11 @@ fun CompactContent(
             }
 
             IslandPriority.FPS -> {
+                val baseText = if (isM3) m3OnSurface else Color.White
+                val iconTint = if (isM3) m3Primary else if (fpsInfo.isSmooth) Color(0xFF30D158) else Color(0xFFFFD60A)
                 Text(
                     text = "${fpsInfo.fps}",
-                    color = if (isM3) m3Primary else if (fpsInfo.isSmooth) Color(0xFF30D158) else Color(0xFFFFD60A),
+                    color = lerp(baseText, iconTint, 0.25f),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -4591,9 +4604,11 @@ fun CompactContent(
             }
 
             IslandPriority.RAM -> {
+                val baseText = if (isM3) m3OnSurface else Color.White
+                val iconTint = if (isM3) m3Primary else Color(0xFFBF5AF2)
                 Text(
                     text = "${ramInfo.usedPercent}%",
-                    color = if (isM3) m3Primary else Color(0xFFBF5AF2),
+                    color = lerp(baseText, iconTint, 0.25f),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -4602,9 +4617,11 @@ fun CompactContent(
             }
 
             IslandPriority.WEATHER -> {
+                val baseText = if (isM3) m3OnSurface else Color.White
+                val iconTint = if (isM3) m3Primary else Color(0xFFFF9F0A)
                 Text(
                     text = "${weatherInfo.temperatureC}°",
-                    color = if (isM3) m3Primary else Color.White,
+                    color = lerp(baseText, iconTint, 0.25f),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -4613,9 +4630,11 @@ fun CompactContent(
             }
 
             IslandPriority.NETWORK_SPEED -> {
+                val baseText = if (isM3) m3OnSurface else Color.White
+                val iconTint = if (isM3) m3Primary else Color(0xFF64D2FF)
                 Text(
                     text = "↓ ${networkSpeedInfo.downloadSpeedFormatted}",
-                    color = if (isM3) m3Primary else Color(0xFF64D2FF),
+                    color = lerp(baseText, iconTint, 0.25f),
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -4625,9 +4644,11 @@ fun CompactContent(
 
 
             IslandPriority.ALARM -> {
+                val baseText = if (isM3) m3OnSurface else Color.White
+                val iconTint = if (isM3) m3Primary else Color(0xFFFF9F0A)
                 Text(
                     text = alarmInfo?.formattedTime ?: "",
-                    color = if (isM3) m3Primary else Color(0xFFFF9F0A),
+                    color = lerp(baseText, iconTint, 0.25f),
                     fontSize = if (isCompactDual) 10.5.sp else 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -4638,13 +4659,14 @@ fun CompactContent(
             IslandPriority.CHARGING -> {
                 val mintChargingGreen = Color(0xFF7CE8A0)
                 val chargingColor = if (isM3) m3Primary else mintChargingGreen
+                val baseText = if (isM3) m3OnSurface else Color.White
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End
                 ) {
                     Text(
                         text = "${charging?.percentage ?: 100}%",
-                        color = chargingColor,
+                        color = lerp(baseText, chargingColor, 0.25f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -6677,27 +6699,70 @@ fun ExpandedTimerView(
                 },
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val handAngle = remember { Animatable(0f) }
+            LaunchedEffect(timer.isPaused, timer.isFinished) {
+                if (!timer.isPaused && !timer.isFinished) {
+                    while (true) {
+                        val current = handAngle.value % 360f
+                        handAngle.snapTo(current)
+                        handAngle.animateTo(
+                            targetValue = current + 360f,
+                            animationSpec = tween(durationMillis = 2400, easing = LinearEasing)
+                        )
+                    }
+                }
+            }
             Box(
-                modifier = Modifier
-                    .size((40.dp * scale).coerceIn(34.dp, 46.dp))
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                timerOrange.copy(alpha = 0.28f),
-                                timerOrange.copy(alpha = 0.08f),
-                                Color.Transparent
-                            )
-                        ),
-                        shape = CircleShape
-                    ),
+                modifier = Modifier.size((48.dp * scale).coerceIn(42.dp, 56.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Timer,
-                    contentDescription = "Timer",
-                    tint = timerOrange,
-                    modifier = Modifier.size((24.dp * scale).coerceIn(20.dp, 28.dp))
-                )
+                Canvas(modifier = Modifier.size((34.dp * scale).coerceIn(28.dp, 40.dp))) {
+                    val strokeW = 2.4.dp.toPx()
+                    val cx = size.width / 2f
+                    val cy = size.height * 0.56f
+                    val r = size.minDimension * 0.36f
+                    // Top crown & stem
+                    val crownY = cy - r - 3.6.dp.toPx()
+                    drawLine(
+                        color = timerOrange,
+                        start = androidx.compose.ui.geometry.Offset(cx - 3.5.dp.toPx(), crownY),
+                        end = androidx.compose.ui.geometry.Offset(cx + 3.5.dp.toPx(), crownY),
+                        strokeWidth = strokeW,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = timerOrange,
+                        start = androidx.compose.ui.geometry.Offset(cx, crownY),
+                        end = androidx.compose.ui.geometry.Offset(cx, cy - r),
+                        strokeWidth = strokeW * 0.85f,
+                        cap = StrokeCap.Round
+                    )
+                    // Stopwatch ring
+                    drawCircle(
+                        color = timerOrange,
+                        radius = r,
+                        center = androidx.compose.ui.geometry.Offset(cx, cy),
+                        style = Stroke(width = strokeW)
+                    )
+                    // Rotating hand
+                    val rad = Math.toRadians((handAngle.value - 90f).toDouble())
+                    val handLen = r * 0.66f
+                    drawLine(
+                        color = timerOrange,
+                        start = androidx.compose.ui.geometry.Offset(cx, cy),
+                        end = androidx.compose.ui.geometry.Offset(
+                            cx + (handLen * cos(rad)).toFloat(),
+                            cy + (handLen * sin(rad)).toFloat()
+                        ),
+                        strokeWidth = strokeW,
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(
+                        color = timerOrange,
+                        radius = strokeW * 0.65f,
+                        center = androidx.compose.ui.geometry.Offset(cx, cy)
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column(verticalArrangement = Arrangement.Center) {
@@ -6721,7 +6786,6 @@ fun ExpandedTimerView(
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BouncyFilledTonalButton(
@@ -6742,25 +6806,40 @@ fun ExpandedTimerView(
                 )
             }
 
-            BouncyFilledTonalButton(
-                onClick = {
-                    IslandStateManager.onEndTimer?.invoke()
-                    onCollapse()
-                },
-                modifier = Modifier.size(circleButtonSize),
-                shape = timerBtnShape,
-                contentPadding = PaddingValues(0.dp),
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFF2C2C2E),
-                    contentColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White
-                )
+            AnimatedVisibility(
+                visible = timer.isPaused || timer.isFinished,
+                enter = expandHorizontally(
+                    expandFrom = Alignment.Start,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f)
+                ) + fadeIn(tween(160)),
+                exit = shrinkHorizontally(
+                    shrinkTowards = Alignment.Start,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f)
+                ) + fadeOut(tween(120))
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "End Timer",
-                    tint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White,
-                    modifier = Modifier.size(iconSize)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    BouncyFilledTonalButton(
+                        onClick = {
+                            IslandStateManager.onEndTimer?.invoke()
+                            onCollapse()
+                        },
+                        modifier = Modifier.size(circleButtonSize),
+                        shape = timerBtnShape,
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFF2C2C2E),
+                            contentColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "End Timer",
+                            tint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
+                }
             }
         }
     }
@@ -7458,7 +7537,7 @@ fun ExpandedRamView(
         horizontalArrangement = Arrangement.Start
     ) {
         val ramIconTint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.primary else accentColor
-        val ramTextColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else accentColor
+        val ramTextColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White
         val ramSubColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
         Icon(
             imageVector = Icons.Default.Memory,
@@ -7523,7 +7602,7 @@ fun ExpandedFpsView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val fpsIconTint = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.primary else statusColor
-            val fpsTextColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else statusColor
+            val fpsTextColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White
             val fpsSubColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
             Icon(
                 imageVector = Icons.Default.Speed,
@@ -7619,7 +7698,7 @@ fun ExpandedWeatherView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val weatherIconColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.primary else iconTint
-            val weatherTextColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color(0xFFFF9F0A)
+            val weatherTextColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White
             val weatherSubColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
             Icon(
                 imageVector = weatherIcon,
@@ -7704,7 +7783,7 @@ fun ExpandedNetworkSpeedView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val netIconColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.primary else cyanAccent
-            val netSpeedColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else cyanAccent
+            val netSpeedColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurface else Color.White
             val netSubColor = if (designLanguage == DesignLanguage.MATERIAL3) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFA1A1AA)
             Icon(
                 imageVector = if (networkSpeedInfo.isWifi) Icons.Default.Wifi else Icons.Default.SignalCellularAlt,

@@ -3469,52 +3469,28 @@ fun AppearancePage(
             // Island Style (Classic vs Shelf)
             item {
                 SettingsCardItem(position = GroupPosition.SINGLE, isActive = false) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        ListItem(
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            headlineContent = { Text("Island Style", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = {
-                                Text(
-                                    text = when (settings.islandStackStyle) {
-                                        IslandStackStyle.CLASSIC -> "Auxiliary bubble alongside the pill"
-                                        IslandStackStyle.SHELF -> "Shadow shelf behind the pill with sequential expand"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            },
-                            leadingContent = {
-                                Icon(Icons.Default.Layers, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                        val styles = listOf(
+                            IslandStackStyle.CLASSIC,
+                            IslandStackStyle.SHELF
                         )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            val styles = listOf(
-                                IslandStackStyle.CLASSIC,
-                                IslandStackStyle.SHELF
+                        styles.forEachIndexed { index, style ->
+                            val isSelected = settings.islandStackStyle == style
+                            IslandStyleOptionButton(
+                                label = style.displayName,
+                                style = style,
+                                isSelected = isSelected,
+                                shape = getHorizontalSegmentShape(index, styles.size, isSelected),
+                                onClick = {
+                                    onUpdateSettings { it.copy(islandStackStyle = style) }
+                                },
+                                modifier = Modifier.weight(1f)
                             )
-                            styles.forEachIndexed { index, style ->
-                                val isSelected = settings.islandStackStyle == style
-                                IslandStyleOptionButton(
-                                    label = style.displayName,
-                                    style = style,
-                                    isSelected = isSelected,
-                                    shape = getHorizontalSegmentShape(index, styles.size, isSelected),
-                                    onClick = {
-                                        onUpdateSettings { it.copy(islandStackStyle = style) }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
                         }
                     }
                 }
@@ -5447,7 +5423,6 @@ fun DroidbarPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Battery & clock header", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Show time and battery % at the top of Droidbar") },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Schedule,
@@ -5468,7 +5443,6 @@ fun DroidbarPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Custom handle", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Adjust collapsed handle height, thickness, and opacity") },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Tune,
@@ -5524,7 +5498,6 @@ fun DroidbarPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Custom spacing & padding", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Adjust item gap and inner bar padding") },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.GridView,
@@ -5569,7 +5542,6 @@ fun DroidbarPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Custom accent color", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Override active tile highlight color") },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.Palette,
@@ -5630,7 +5602,6 @@ fun DroidbarPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Droidbar outline", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Draw a subtle border around the expanded bar") },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.BorderOuter,
@@ -5747,7 +5718,6 @@ fun DroidbarAppsConfigPage(
                         ListItem(
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text("Recent apps strip", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Show recently used apps alongside pinned apps") },
                             leadingContent = {
                                 CookieIconBox(
                                     icon = Icons.Default.History,

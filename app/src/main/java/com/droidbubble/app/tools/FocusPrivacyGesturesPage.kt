@@ -121,13 +121,6 @@ fun FocusPrivacyGesturesPage(
                                 },
                                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = { Text("Shake / Chop for Flashlight", fontWeight = FontWeight.SemiBold) },
-                                supportingContent = {
-                                    Text(
-                                        text = "Double-chop wrist motion toggles the torch",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
                                 leadingContent = {
                                     CookieIconBox(
                                         icon = Icons.Default.FlashlightOn,

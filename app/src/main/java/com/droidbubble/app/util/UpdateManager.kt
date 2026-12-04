@@ -39,9 +39,9 @@ object UpdateManager {
     fun getCurrentVersion(context: Context): String {
         return try {
             val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            pInfo.versionName ?: "2.3"
+            pInfo.versionName ?: "2.3.1"
         } catch (_: Exception) {
-            "2.3"
+            "2.3.1"
         }
     }
 
